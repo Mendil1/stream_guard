@@ -1,0 +1,13 @@
+STREAMGUARD BASELINE DETECTION SUMMARY
+Feature rows evaluated: 175718
+Rows flagged: 1468
+HIGH severity: 171
+MEDIUM severity: 1297
+
+Rule trigger counts:
+  HIGH_DELETE_VOLUME: 513
+  HIGH_LINK_VOLUME: 587
+  HIGH_POST_VOLUME: 539
+
+Interpretation: flags indicate unusual activity patterns,
+not proof of spam, automation, or malicious intent.

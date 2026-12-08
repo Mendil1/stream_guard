@@ -1,0 +1,24 @@
+[theme]
+base = "light"
+primaryColor = "#4F46E5"
+backgroundColor = "#F8FAFC"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#0F172A"
+borderColor = "#E2E8F0"
+linkColor = "#4338CA"
+baseRadius = "0.75rem"
+buttonRadius = "0.6rem"
+showSidebarBorder = true
+paddingTop = "2.5rem"
+paddingBottom = "3rem"
+chartCategoricalColors = [
+  "#4F46E5",
+  "#D97706",
+  "#059669",
+  "#0EA5E9",
+  "#DC2626",
+  "#5B6678",
+]
+
+[browser]
+gatherUsageStats = false

@@ -1,0 +1,12 @@
+{
+  "finished_at": "2026-10-28T14:03:59.307259+00:00",
+  "stop_reason": "max_events reached",
+  "events_written_this_run": 300,
+  "invalid_messages_this_run": 0,
+  "reconnects": 0,
+  "elapsed_seconds": 18.69,
+  "average_events_per_second": 16.048,
+  "last_cursor": 1793196227363141,
+  "raw_file": "data/raw/events.jsonl",
+  "normalized_file": "data/staging/events_normalized.jsonl"
+}

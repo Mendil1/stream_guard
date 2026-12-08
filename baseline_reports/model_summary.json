@@ -1,0 +1,20 @@
+{
+  "feature_rows_evaluated": 175718,
+  "anomaly_candidates": 3514,
+  "rule_candidates": 1468,
+  "overlap_candidates": 1449,
+  "candidate_rate": 0.02,
+  "contamination": 0.02,
+  "random_state": 42,
+  "features": [
+    "posts_created",
+    "delete_count",
+    "links_count",
+    "avg_text_length"
+  ],
+  "pandas_version": "3.1.1",
+  "scikit_learn_version": "1.9.1",
+  "score_definition": "Higher anomaly_score means easier to isolate and more unusual.",
+  "evaluation_note": "Exploratory, unlabeled anomaly candidates; not validated spam or bot classifications.",
+  "identifiers_exported": false
+}

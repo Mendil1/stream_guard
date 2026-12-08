@@ -1,0 +1,64 @@
+{
+  "normalized_events": 258041,
+  "staging_sha256": "3a6683012c2fa9b29c9e99061b51a1e469c01b90722af2f0d96742e7c5b1e830",
+  "python_version": "3.13.0",
+  "duckdb_version": "1.5.6",
+  "event_kinds": [
+    {
+      "event_kind": "commit",
+      "count": 253516
+    },
+    {
+      "event_kind": "account",
+      "count": 2467
+    },
+    {
+      "event_kind": "identity",
+      "count": 2058
+    }
+  ],
+  "operations": [
+    {
+      "operation": "create",
+      "count": 236593
+    },
+    {
+      "operation": "delete",
+      "count": 16705
+    },
+    {
+      "operation": "(not applicable)",
+      "count": 4525
+    },
+    {
+      "operation": "update",
+      "count": 218
+    }
+  ],
+  "collections": [
+    {
+      "collection": "app.bsky.feed.post",
+      "count": 253516
+    },
+    {
+      "collection": "(not applicable)",
+      "count": 4525
+    }
+  ],
+  "quality": {
+    "rows": 258041,
+    "missing_did": 0,
+    "missing_event_time": 0,
+    "commit_missing_collection": 0,
+    "empty_text_post_creates": 9518,
+    "post_events_missing_dedup_key": 0,
+    "repeated_post_event_keys": 0,
+    "repeated_at_uri_references": 3488,
+    "avg_created_post_text_length": 101.76,
+    "extracted_links_on_post_creates": 37604,
+    "first_event_time_utc": "2026-10-28T10:17:53.863141+00:00",
+    "last_event_time_utc": "2026-10-28T19:15:33.862211+00:00",
+    "distinct_accounts": 107936
+  },
+  "privacy_note": "This summary contains aggregate counts only; no account IDs or post text."
+}

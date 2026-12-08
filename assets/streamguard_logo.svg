@@ -1,0 +1,12 @@
+<svg width="232" height="44" viewBox="0 0 232 44" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="StreamGuard">
+  <defs>
+    <linearGradient id="sgWordmarkGradient" x1="6" y1="4" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6366F1"/>
+      <stop offset="1" stop-color="#4338CA"/>
+    </linearGradient>
+  </defs>
+  <path d="M23 3.5 38.5 9v11.9c0 9-6.3 16.8-15.5 19.4C13.8 37.7 7.5 29.9 7.5 20.9V9L23 3.5Z" fill="url(#sgWordmarkGradient)"/>
+  <path d="M16 22.7l4.9 5 9.6-10.2" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="48" y="22" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="-0.3" fill="#0F172A">StreamGuard</text>
+  <text x="48.5" y="35" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="9.5" fill="#64748B">Bluesky anomaly review</text>
+</svg>

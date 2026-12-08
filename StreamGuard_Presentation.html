@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StreamGuard - Project Presentation</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #101827;
+      color: #eef4ff;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    .slide {
+      display: none;
+      width: min(1120px, 94vw);
+      min-height: 78vh;
+      margin: 4vh auto 1rem;
+      padding: clamp(2rem, 6vw, 5rem);
+      border: 1px solid #34445e;
+      border-radius: 20px;
+      background: linear-gradient(135deg, #18263b, #121b2b 70%);
+      box-shadow: 0 24px 70px #0005;
+    }
+    .slide.active { display: flex; flex-direction: column; justify-content: center; }
+    .eyebrow { color: #77c8ff; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: .4rem 0 1rem; font-size: clamp(2.6rem, 7vw, 5rem); line-height: 1.03; }
+    h2 { margin: .4rem 0 1.5rem; font-size: clamp(2rem, 5vw, 3.4rem); }
+    h3 { margin-bottom: .5rem; color: #91d3ff; }
+    p, li { font-size: clamp(1.05rem, 2vw, 1.45rem); line-height: 1.5; }
+    ul { padding-left: 1.3em; }
+    li { margin: .35em 0; }
+    .subtitle { max-width: 760px; color: #c1d0e6; }
+    .callout {
+      margin-top: 1rem;
+      padding: 1rem 1.2rem;
+      border-left: 5px solid #f4bd50;
+      border-radius: 8px;
+      background: #263047;
+      font-size: clamp(1rem, 1.8vw, 1.25rem);
+      line-height: 1.5;
+    }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .card { padding: 1rem 1.2rem; border-radius: 12px; background: #202e44; }
+    .metric { color: #80d5ff; font-size: clamp(2rem, 4vw, 3rem); font-weight: 750; }
+    .small { color: #b7c5d9; font-size: 1rem; }
+    footer {
+      display: flex; align-items: center; justify-content: center; gap: .75rem;
+      padding: 1rem; color: #c1d0e6;
+    }
+    button {
+      padding: .65rem 1rem; border: 1px solid #536985; border-radius: 8px;
+      background: #243650; color: #fff; font: inherit; cursor: pointer;
+    }
+    button:hover, button:focus-visible { background: #315078; outline: 2px solid #80d5ff; }
+    a { color: #80d5ff; }
+    @media (max-width: 650px) {
+      .grid { grid-template-columns: 1fr; }
+      .slide { min-height: 82vh; padding: 1.5rem; }
+    }
+    @media print {
+      :root { color-scheme: light; background: white; color: #111; }
+      .slide, .slide.active {
+        display: flex !important; min-height: 95vh; margin: 0; width: 100%;
+        border: 0; border-radius: 0; box-shadow: none; background: white; color: #111;
+        break-after: page;
+      }
+      .card, .callout { background: #f1f4f8; }
+      .small, .subtitle { color: #333; }
+      footer { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="slide active" aria-label="Slide 1: Title">
+      <p class="eyebrow">Projet de traitement de données</p>
+      <h1>StreamGuard</h1>
+      <p class="subtitle">Exploring unusual public post activity in Bluesky with transparent rules, unsupervised anomaly detection, and a synthetic labeled benchmark.</p>
+      <p>Team: MENDIL Mohamed Ali · Computer Engineering · 8 December 2026</p>
+      <div class="callout"><strong>Research focus:</strong> unusual activity windows for human review, not automatic bot or spam classification.</div>
+    </section>
+
+    <section class="slide" aria-label="Slide 2: Problem and scope">
+      <p class="eyebrow">1 · Business understanding</p>
+      <h2>What patterns deserve a closer look?</h2>
+      <div class="grid">
+        <div class="card"><h3>Problem</h3><p>High-volume posting, link-heavy bursts, or repeated deletions can be difficult to review across a large public stream.</p></div>
+        <div class="card"><h3>Unit of analysis</h3><p>One account in one aligned five-minute UTC window.</p></div>
+      </div>
+      <div class="callout">Unusual does not mean malicious. The prototype prioritizes patterns; a person must interpret them in context.</div>
+      <p class="small">Proposed application under Subject 3. Supervisor approval is still required because this is not exactly one of the listed examples.</p>
+    </section>
+
+    <section class="slide" aria-label="Slide 3: Data">
+      <p class="eyebrow">2 · Data collection and understanding</p>
+      <h2>A historical public-event snapshot</h2>
+      <div class="grid">
+        <div class="card"><div class="metric">258,041</div><p>normalized events</p></div>
+        <div class="card"><div class="metric">28 Oct 2026</div><p>approximately 10:17-19:15 UTC</p></div>
+        <div class="card"><div class="metric">253,516</div><p>commit events; the historical v1 sample also contains account and identity events</p></div>
+        <div class="card"><div class="metric">168</div><p>recorded reconnects across four collection runs</p></div>
+      </div>
+      <div class="callout">All historical runs had cursor resume disabled. Missed events are possible; the sample is not certified complete or representative.</div>
+    </section>
+
+    <section class="slide" aria-label="Slide 4: Preparation">
+      <p class="eyebrow">3 · Data preparation</p>
+      <h2>Events become account-time features</h2>
+      <div class="grid">
+        <div class="card"><div class="metric">175,718</div><p>account / five-minute windows</p></div>
+        <div class="card"><div class="metric">105,401</div><p>distinct accounts in the local feature file</p></div>
+      </div>
+      <ul>
+        <li>UTC five-minute windows, grouped by account.</li>
+        <li>Counts of creates, deletes, and recognized link facets.</li>
+        <li>Average available created-post text length.</li>
+        <li>Replay duplicates are removed when event keys are available.</li>
+      </ul>
+    </section>
+
+    <section class="slide" aria-label="Slide 5: Methods">
+      <p class="eyebrow">4 · Modeling</p>
+      <h2>Two candidate generators</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Explainable rules</h3>
+          <ul>
+            <li>10+ creates in five minutes</li>
+            <li>3+ creates and 5+ extracted links</li>
+            <li>3+ deletes</li>
+          </ul>
+          <p>One trigger = medium; two or more = high.</p>
+        </div>
+        <div class="card">
+          <h3>Isolation Forest</h3>
+          <p>Four numerical activity features, median imputation, fixed seed, and a configurable contamination threshold.</p>
+          <p class="small">The derived posts-per-minute field is excluded because it duplicates post count.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" aria-label="Slide 6: Results">
+      <p class="eyebrow">5 · Exploratory results</p>
+      <h2>Candidate counts, not confirmed detections</h2>
+      <div class="grid">
+        <div class="card"><div class="metric">1,468</div><p>rule candidates · 171 high · 1,297 medium</p></div>
+        <div class="card"><div class="metric">3,514</div><p>model candidates at 2% contamination</p></div>
+      </div>
+      <ul>
+        <li>At 1% contamination: 1,758 model candidates; Jaccard overlap 0.590.</li>
+        <li>At 2%: 3,514 candidates; Jaccard overlap 0.410.</li>
+        <li>At 5%: 8,781 candidates; Jaccard overlap 0.167.</li>
+      </ul>
+      <p class="small">Overlap measures agreement between candidate sets, not accuracy.</p>
+    </section>
+
+    <section class="slide" aria-label="Slide 7: Labeled benchmark">
+      <p class="eyebrow">6 · Labeled benchmark</p>
+      <h2>Controlled recovery of planted patterns</h2>
+      <div class="grid">
+        <div class="card"><div class="metric">0.800</div><p>Isolation Forest PR-AUC on the held-out test block</p></div>
+        <div class="card"><div class="metric">0.820</div><p>F1 at the validation-selected threshold</p></div>
+        <div class="card"><div class="metric">0.732 / 0.931</div><p>precision / recall</p></div>
+        <div class="card"><div class="metric">0.706</div><p>robust z-score PR-AUC baseline</p></div>
+      </div>
+      <ul>
+        <li>Earliest hour blocks train clean; the penultimate block selects the threshold; the final block is evaluated once.</li>
+        <li>96,878 train rows; 44,144 + 441 validation; 34,696 + 347 test.</li>
+        <li>Rules: F1 0.713 with recall 1.000 by construction.</li>
+      </ul>
+      <div class="callout">Planted synthetic anomalies, not human labels. Metrics measure recovery of known patterns, not real-world spam prevalence.</div>
+    </section>
+
+    <section class="slide" aria-label="Slide 8: Limitations and safeguards">
+      <p class="eyebrow">7 · Ethics and limitations</p>
+      <h2>What these results cannot establish</h2>
+      <ul>
+        <li>Synthetic labels only: metrics measure planted-pattern recovery, not real spam or human-verified accuracy.</li>
+        <li>One short sample; the test block is only four five-minute windows.</li>
+        <li>Thresholds are provisional; model candidates depend on contamination.</li>
+        <li>Public events can still contain personal data.</li>
+      </ul>
+      <div class="callout">Raw data, DIDs, and row-level model exports stay local. The dashboard shows aggregate patterns, not individual account windows.</div>
+    </section>
+
+    <section class="slide" aria-label="Slide 9: Demo and next steps">
+      <p class="eyebrow">Demo and next steps</p>
+      <h2>From event stream to reviewable patterns</h2>
+      <ol>
+        <li>Launch the prepared dashboard: <code>.\run_demo.cmd</code>.</li>
+        <li>Walk through Overview, Candidates, Benchmark, and Methods &amp; limits.</li>
+        <li>Trace ingestion → feature building → detection → dashboard in VS Code.</li>
+        <li>Obtain supervisor approval and collect a fresh, cursor-aware sample before making stronger claims.</li>
+      </ol>
+      <p class="small">Sources: <a href="https://bsky.network/docs/jetstream/">Bluesky Jetstream</a> · Liu et al. (2008), Isolation Forest · <a href="https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html">scikit-learn</a></p>
+      <p><a href="StreamGuard_Report.md">Open the accompanying report</a></p>
+    </section>
+  </main>
+  <footer>
+    <button id="previous" type="button" aria-label="Previous slide">← Previous</button>
+    <span id="counter" aria-live="polite">Slide 1 of 9</span>
+    <button id="next" type="button" aria-label="Next slide">Next →</button>
+    <span class="small">Use ← / → or Space</span>
+  </footer>
+  <script>
+    const slides = Array.from(document.querySelectorAll(".slide"));
+    let activeIndex = 0;
+    function showSlide(index) {
+      activeIndex = (index + slides.length) % slides.length;
+      slides.forEach((slide, position) => {
+        slide.classList.toggle("active", position === activeIndex);
+      });
+      document.getElementById("counter").textContent =
+        `Slide ${activeIndex + 1} of ${slides.length}`;
+    }
+    document.getElementById("previous").addEventListener("click", () => showSlide(activeIndex - 1));
+    document.getElementById("next").addEventListener("click", () => showSlide(activeIndex + 1));
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight" || event.key === " ") showSlide(activeIndex + 1);
+      if (event.key === "ArrowLeft") showSlide(activeIndex - 1);
+    });
+  </script>
+</body>
+</html>

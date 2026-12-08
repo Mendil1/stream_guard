@@ -1,0 +1,47 @@
+{
+  "feature_rows_evaluated": 175718,
+  "model_features": [
+    "posts_created",
+    "delete_count",
+    "links_count",
+    "avg_text_length"
+  ],
+  "random_state": 42,
+  "pandas_version": "3.1.1",
+  "scikit_learn_version": "1.9.1",
+  "sensitivity": [
+    {
+      "contamination": 0.01,
+      "model_candidates": 1758,
+      "model_candidate_rate": 0.01,
+      "rule_candidates": 1468,
+      "overlap_candidates": 1197,
+      "rules_only": 271,
+      "model_only": 561,
+      "jaccard_overlap": 0.5899
+    },
+    {
+      "contamination": 0.02,
+      "model_candidates": 3514,
+      "model_candidate_rate": 0.02,
+      "rule_candidates": 1468,
+      "overlap_candidates": 1449,
+      "rules_only": 19,
+      "model_only": 2065,
+      "jaccard_overlap": 0.4101
+    },
+    {
+      "contamination": 0.05,
+      "model_candidates": 8781,
+      "model_candidate_rate": 0.05,
+      "rule_candidates": 1468,
+      "overlap_candidates": 1468,
+      "rules_only": 0,
+      "model_only": 7313,
+      "jaccard_overlap": 0.1672
+    }
+  ],
+  "ground_truth_available": false,
+  "interpretation": "Candidate-volume and method-overlap analysis only. Without ground-truth labels, these results do not measure spam-detection accuracy.",
+  "account_identifiers_exported": false
+}
