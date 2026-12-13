@@ -331,6 +331,19 @@ class ModelTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "At least 10"):
             streamguard_model.score_features(features)
 
+    def test_feature_sets_resolve_and_reject_unknown_names(self):
+        self.assertEqual(
+            streamguard_model.model_features("base"),
+            streamguard_model.BASE_FEATURES,
+        )
+        self.assertEqual(
+            streamguard_model.model_features(),
+            streamguard_model.BASE_FEATURES,
+        )
+        self.assertEqual(set(streamguard_model.FEATURE_SETS), {"base", "enriched"})
+        with self.assertRaisesRegex(ValueError, "Unknown feature set"):
+            streamguard_model.model_features("missing")
+
 
 class ReportPrivacyTests(unittest.TestCase):
     def test_report_contains_aggregate_counts_only(self):
@@ -617,6 +630,16 @@ class DataLayerTests(unittest.TestCase):
         )
         self.assertTrue(empty.empty)
         self.assertEqual(list(empty.columns), list(summary.columns))
+
+    def test_app_context_optional_artifacts_default_empty(self):
+        context = self._context()
+        self.assertEqual(context.cv, {})
+        self.assertEqual(context.explain, {})
+        self.assertTrue(context.explain_local.empty)
+        self.assertEqual(context.forest, {})
+        self.assertFalse(context.has_cv)
+        self.assertFalse(context.has_explain)
+        self.assertFalse(context.has_forest)
 
 
 class ChartTests(unittest.TestCase):

@@ -8,6 +8,7 @@ data/state/*
 data/logs/*
 data/reports/*
 data/features/*
+data_baseline/
 !data/raw/.gitkeep
 !data/staging/.gitkeep
 !data/state/.gitkeep

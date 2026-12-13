@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pandas as pd
@@ -69,6 +69,11 @@ def artifact_paths(data_dir: Path) -> dict[str, Path]:
         "model_scores": data_dir / "reports" / "model_scores.csv",
         "evaluation": data_dir / "reports" / "evaluation_summary.json",
         "benchmark": data_dir / "reports" / "evaluation_labeled.json",
+        "cv": data_dir / "reports" / "evaluation_cv.json",
+        "explain_global": data_dir / "reports" / "explain_global.json",
+        "explain_local": data_dir / "reports" / "explain_local.csv",
+        "forest_tree": data_dir / "reports" / "forest_tree.json",
+        "forest_surface": data_dir / "reports" / "forest_surface.csv",
     }
 
 
@@ -493,6 +498,10 @@ class AppContext:
     benchmark: dict
     missing: tuple[str, ...]
     model_aligned: bool
+    cv: dict = field(default_factory=dict)
+    explain: dict = field(default_factory=dict)
+    explain_local: pd.DataFrame = field(default_factory=pd.DataFrame)
+    forest: dict = field(default_factory=dict)
 
     @property
     def has_features(self) -> bool:
@@ -513,6 +522,18 @@ class AppContext:
     @property
     def has_benchmark(self) -> bool:
         return bool(self.benchmark)
+
+    @property
+    def has_cv(self) -> bool:
+        return bool(self.cv)
+
+    @property
+    def has_explain(self) -> bool:
+        return bool(self.explain)
+
+    @property
+    def has_forest(self) -> bool:
+        return bool(self.forest)
 
     @property
     def model_candidate_mask(self) -> pd.Series:

@@ -13,26 +13,57 @@ from sklearn.pipeline import make_pipeline
 
 from streamguard_detect import detect
 
-MODEL_FEATURES = (
+BASE_FEATURES = (
     "posts_created",
     "delete_count",
     "links_count",
     "avg_text_length",
 )
 
+# The enriched set is introduced by the feature-enrichment phases. It starts as
+# the base set so the deployed model keeps its original behaviour until the
+# ablation promotes a richer set.
+ENRICHED_FEATURES = BASE_FEATURES
 
-def score_features(features, contamination=0.02, random_state=42):
+FEATURE_SETS = {
+    "base": BASE_FEATURES,
+    "enriched": ENRICHED_FEATURES,
+}
+DEFAULT_FEATURE_SET = "base"
+
+# Backwards-compatible alias for callers that imported the original tuple.
+MODEL_FEATURES = BASE_FEATURES
+
+
+def model_features(feature_set=DEFAULT_FEATURE_SET):
+    """Return the ordered feature columns for a named feature set."""
+    try:
+        return FEATURE_SETS[feature_set]
+    except KeyError as exc:
+        options = ", ".join(sorted(FEATURE_SETS))
+        raise ValueError(
+            f"Unknown feature set {feature_set!r}; choose one of: {options}"
+        ) from exc
+
+
+def score_features(
+    features,
+    contamination=0.02,
+    random_state=42,
+    feature_set=DEFAULT_FEATURE_SET,
+):
     """Return scores and candidate flags while preserving the input row order."""
     if not 0 < contamination <= 0.5:
         raise ValueError("contamination must be greater than 0 and at most 0.5")
-    required_columns = ["window_start", *MODEL_FEATURES]
+    columns = model_features(feature_set)
+    required_columns = ["window_start", *columns]
     missing = [column for column in required_columns if column not in features.columns]
     if missing:
         raise ValueError(f"Feature file is missing required columns: {', '.join(missing)}")
     if len(features) < 10:
         raise ValueError("At least 10 account-window rows are required for Isolation Forest.")
 
-    values = features.loc[:, MODEL_FEATURES].apply(pd.to_numeric, errors="coerce")
+    values = features.loc[:, columns].apply(pd.to_numeric, errors="coerce")
     if values.isna().all(axis=0).any():
         empty_columns = values.columns[values.isna().all(axis=0)].tolist()
         raise ValueError(f"Model features contain no numeric values: {', '.join(empty_columns)}")
@@ -50,7 +81,7 @@ def score_features(features, contamination=0.02, random_state=42):
     estimator = model.named_steps["isolationforest"]
     imputed_values = model.named_steps["simpleimputer"].transform(values)
 
-    output = features.loc[:, ["window_start", *MODEL_FEATURES]].copy()
+    output = features.loc[:, ["window_start", *columns]].copy()
     output["is_rule_alert"] = [
         bool(detect(row)[0]) for row in features.to_dict(orient="records")
     ]
@@ -70,6 +101,12 @@ def main():
         default=0.02,
         help="Expected outlier proportion used by the model (default: 0.02)",
     )
+    parser.add_argument(
+        "--feature-set",
+        choices=tuple(FEATURE_SETS),
+        default=DEFAULT_FEATURE_SET,
+        help=f"Named model feature set (default: {DEFAULT_FEATURE_SET})",
+    )
     args = parser.parse_args()
 
     data_dir = Path(args.data_dir)
@@ -83,7 +120,11 @@ def main():
         raise FileNotFoundError(f"Feature file not found: {input_file}. Run streamguard_features.py first.")
 
     features = pd.read_csv(input_file)
-    scores = score_features(features, contamination=args.contamination)
+    scores = score_features(
+        features,
+        contamination=args.contamination,
+        feature_set=args.feature_set,
+    )
     scores.to_csv(scores_file, index=False)
 
     summary = {
@@ -94,7 +135,7 @@ def main():
         "candidate_rate": round(float(scores["is_anomaly"].mean()), 4),
         "contamination": args.contamination,
         "random_state": 42,
-        "features": list(MODEL_FEATURES),
+        "features": list(model_features(args.feature_set)),
         "pandas_version": pd.__version__,
         "scikit_learn_version": sklearn.__version__,
         "score_definition": "Higher anomaly_score means easier to isolate and more unusual.",

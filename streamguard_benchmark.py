@@ -36,7 +36,7 @@ from sklearn.metrics import (
 from sklearn.pipeline import make_pipeline
 
 from streamguard_detect import detect
-from streamguard_model import MODEL_FEATURES
+from streamguard_model import DEFAULT_FEATURE_SET, FEATURE_SETS, model_features
 import streamguard_style as style
 
 style.apply_matplotlib_style()
@@ -49,7 +49,7 @@ DEFAULT_BOOTSTRAP = 300
 PATTERNS = ("BURST_SPAM", "LINK_FARM", "DELETE_REPOST", "COORDINATED_CLUSTER")
 
 
-def load_features(path):
+def load_features(path, feature_set=DEFAULT_FEATURE_SET):
     """Load and validate the account/window feature table."""
     path = Path(path)
     if not path.is_file():
@@ -58,7 +58,8 @@ def load_features(path):
         )
 
     features = pd.read_csv(path)
-    required = ["did", "window_start", *MODEL_FEATURES]
+    columns = model_features(feature_set)
+    required = ["did", "window_start", *columns]
     missing = [column for column in required if column not in features.columns]
     if missing:
         raise ValueError(f"Feature file is missing required columns: {', '.join(missing)}")
@@ -181,9 +182,10 @@ def rule_flags_for(features):
     )
 
 
-def fit_model(train, contamination):
+def fit_model(train, contamination, feature_set=DEFAULT_FEATURE_SET):
     """Fit an Isolation Forest on the clean training period."""
-    train_values = train.loc[:, MODEL_FEATURES].apply(pd.to_numeric, errors="coerce")
+    columns = model_features(feature_set)
+    train_values = train.loc[:, columns].apply(pd.to_numeric, errors="coerce")
     model = make_pipeline(
         SimpleImputer(strategy="median"),
         IsolationForest(
@@ -197,9 +199,11 @@ def fit_model(train, contamination):
     return model
 
 
-def score_frame(model, frame):
+def score_frame(model, frame, feature_set=DEFAULT_FEATURE_SET):
     """Score a feature frame with an already-fitted model."""
-    values = frame.loc[:, MODEL_FEATURES].apply(pd.to_numeric, errors="coerce")
+    values = frame.loc[:, model_features(feature_set)].apply(
+        pd.to_numeric, errors="coerce"
+    )
     estimator = model.named_steps["isolationforest"]
     imputer = model.named_steps["simpleimputer"]
     imputed = imputer.transform(values)
@@ -209,9 +213,11 @@ def score_frame(model, frame):
     return scores, flags
 
 
-def fit_robust_z(train):
+def fit_robust_z(train, feature_set=DEFAULT_FEATURE_SET):
     """Fit per-feature median and robust scale (1.4826 * MAD) on the train period."""
-    values = train.loc[:, MODEL_FEATURES].apply(pd.to_numeric, errors="coerce")
+    values = train.loc[:, model_features(feature_set)].apply(
+        pd.to_numeric, errors="coerce"
+    )
     median = values.median().to_numpy(dtype=float)
     mad = (values - median).abs().median().to_numpy(dtype=float)
     scale = 1.4826 * mad
@@ -220,9 +226,11 @@ def fit_robust_z(train):
     return {"median": median, "scale": scale}
 
 
-def robust_z_scores(stats, frame):
+def robust_z_scores(stats, frame, feature_set=DEFAULT_FEATURE_SET):
     """Score rows by the largest absolute robust z-score across the model features."""
-    values = frame.loc[:, MODEL_FEATURES].apply(pd.to_numeric, errors="coerce")
+    values = frame.loc[:, model_features(feature_set)].apply(
+        pd.to_numeric, errors="coerce"
+    )
     matrix = values.to_numpy(dtype=float)
     matrix = np.where(np.isnan(matrix), stats["median"], matrix)
     z_scores = np.abs((matrix - stats["median"]) / stats["scale"])
@@ -470,6 +478,12 @@ def main():
     parser.add_argument("--data-dir", default="data", help="StreamGuard data directory")
     parser.add_argument("--anomaly-fraction", type=float, default=DEFAULT_ANOMALY_FRACTION)
     parser.add_argument("--contamination", type=float, default=DEFAULT_CONTAMINATION)
+    parser.add_argument(
+        "--feature-set",
+        choices=tuple(FEATURE_SETS),
+        default=DEFAULT_FEATURE_SET,
+        help=f"Named model feature set (default: {DEFAULT_FEATURE_SET})",
+    )
     parser.add_argument("--bootstrap", type=int, default=DEFAULT_BOOTSTRAP)
     parser.add_argument("--seed", type=int, default=RANDOM_STATE)
     args = parser.parse_args()
@@ -488,7 +502,7 @@ def main():
     reports_dir.mkdir(parents=True, exist_ok=True)
     plots_dir.mkdir(parents=True, exist_ok=True)
 
-    features = load_features(features_path)
+    features = load_features(features_path, feature_set=args.feature_set)
     train, validation, test = split_three_way(features)
 
     # Independent RNG streams keep validation injection, test injection, and
@@ -511,23 +525,31 @@ def main():
 
     # Fit once on the clean train period, then score both held-out periods with
     # the same model so a threshold learned on validation transfers to test.
-    fitted_model = fit_model(train, args.contamination)
-    validation_scores, validation_flags = score_frame(fitted_model, validation_benchmark)
-    scores, model_flags = score_frame(fitted_model, benchmark)
+    fitted_model = fit_model(
+        train, args.contamination, feature_set=args.feature_set
+    )
+    validation_scores, validation_flags = score_frame(
+        fitted_model, validation_benchmark, feature_set=args.feature_set
+    )
+    scores, model_flags = score_frame(
+        fitted_model, benchmark, feature_set=args.feature_set
+    )
     threshold_selection = select_threshold(validation_labels, validation_scores)
     deployed_flags = scores >= threshold_selection["threshold"]
 
     # Robust z-score baseline: a simple, interpretable detector evaluated with
     # exactly the same protocol (fit on train, threshold from validation, test
     # reported once).
-    z_stats = fit_robust_z(train)
-    validation_z_scores = robust_z_scores(z_stats, validation_benchmark)
-    z_scores = robust_z_scores(z_stats, benchmark)
+    z_stats = fit_robust_z(train, feature_set=args.feature_set)
+    validation_z_scores = robust_z_scores(
+        z_stats, validation_benchmark, feature_set=args.feature_set
+    )
+    z_scores = robust_z_scores(z_stats, benchmark, feature_set=args.feature_set)
     z_threshold = select_threshold(validation_labels, validation_z_scores)
     z_flags = z_scores >= z_threshold["threshold"]
     baseline = {
         "name": "robust_z_score",
-        "features": list(MODEL_FEATURES),
+        "features": list(model_features(args.feature_set)),
         "fit_data": "clean train period (per-feature median and 1.4826*MAD)",
         "row_score": "max absolute robust z-score across the model features",
         "validation": {
@@ -595,7 +617,7 @@ def main():
         "anomaly_patterns": list(PATTERNS),
         "model": {
             "name": "IsolationForest",
-            "features": list(MODEL_FEATURES),
+            "features": list(model_features(args.feature_set)),
             "n_estimators": 200,
             "contamination": args.contamination,
             "random_state": args.seed,
