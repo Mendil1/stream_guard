@@ -74,13 +74,15 @@ The preparation pipeline:
 4. Floors event timestamps into aligned five-minute UTC windows.
 5. Aggregates each account/window and writes CSV and Parquet outputs.
 
-The resulting table contains **175,718 account/window rows** for **105,401 distinct accounts**. The audited output has no duplicate account/window keys. The five stored descriptive features are:
+The resulting table contains **175,718 account/window rows** for **105,401 distinct accounts**. The audited output has no duplicate account/window keys. The core descriptive features are:
 
 - number of created posts;
 - number of deleted posts;
 - extracted link facets on created posts;
 - mean available created-post text length; and
 - posts per minute, calculated as created posts divided by five.
+
+An enriched candidate block adds language variety, non-English share, reply share, hashtag and mention counts, maximum and standard deviation of text length, duplicate-text share, short-post share, link density, and distinct link hosts. These are experimental inputs for the ablation. Post text is used only transiently to compute counts; no post text, URLs, or account identifiers leave the local feature layer.
 
 The account identifier (DID) remains in the local feature files so the pipeline can group events by account. It is not included in detector exports or the submission archive. The derived posts-per-minute value is excluded from the Isolation Forest inputs because it duplicates the post-count signal.
 
@@ -98,7 +100,7 @@ One triggered rule yields `MEDIUM` severity; two or more yield `HIGH`. These thr
 
 ### 4.2 Isolation Forest
 
-The unsupervised model uses four numerical inputs: created posts, deleted posts, link count, and average text length. Missing numerical values are median-imputed. The model uses a fixed random seed and records its feature list and library versions. The 2% contamination setting controls the approximate share of windows marked as candidates; it is not an estimate of the prevalence of spam.
+The unsupervised model uses four numerical inputs: created posts, deleted posts, link count, and average text length. Missing numerical values are median-imputed. The model uses a fixed random seed and records its feature list and library versions. An enriched 15-feature variant is evaluated in the ablation and replaces these inputs only if the pre-registered promotion rule is met. The 2% contamination setting controls the approximate share of windows marked as candidates; it is not an estimate of the prevalence of spam.
 
 ### 4.3 Synthetic benchmark protocol
 
