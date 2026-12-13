@@ -9,6 +9,7 @@ data/logs/*
 data/reports/*
 data/features/*
 data_baseline/
+data_trial/
 !data/raw/.gitkeep
 !data/staging/.gitkeep
 !data/state/.gitkeep

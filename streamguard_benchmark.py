@@ -45,6 +45,7 @@ RANDOM_STATE = 42
 DEFAULT_CONTAMINATION = 0.02
 DEFAULT_ANOMALY_FRACTION = 0.01
 DEFAULT_BOOTSTRAP = 300
+MIN_BLOCK_SHARE = 0.25
 
 PATTERNS = ("BURST_SPAM", "LINK_FARM", "DELETE_REPOST", "COORDINATED_CLUSTER")
 
@@ -83,15 +84,32 @@ def split_three_way(features):
     The earliest hour blocks form the training period, the penultimate block is
     validation, and the final block is the untouched test period. This keeps a
     strict time order and never splits a five-minute window across sets.
+
+    A block with fewer than ``MIN_BLOCK_SHARE`` of the median block's rows is
+    treated as partial (for example, the first or last few minutes of a spaced
+    collection session) and cannot define validation or test. This prevents a
+    one-minute tail from becoming the headline test set; such a block is
+    excluded when it falls after validation and otherwise stays in training.
     """
     hour_blocks = features["window_start"].dt.floor("1h")
     blocks = np.sort(hour_blocks.unique())
     if len(blocks) < 3:
         raise ValueError("At least three distinct one-hour blocks are required.")
 
-    train_blocks = blocks[:-2]
-    validation_block = blocks[-2]
-    test_block = blocks[-1]
+    counts = hour_blocks.value_counts()
+    median_rows = float(np.median(counts.to_numpy()))
+    min_rows = max(10.0, MIN_BLOCK_SHARE * median_rows)
+    usable = [
+        block for block in blocks if counts.get(block, 0) >= min_rows
+    ]
+    if len(usable) < 3:
+        raise ValueError(
+            "Too few non-partial one-hour blocks for a train/validation/test split."
+        )
+
+    validation_block = usable[-2]
+    test_block = usable[-1]
+    train_blocks = [block for block in blocks if block < validation_block]
 
     train = features.loc[hour_blocks.isin(train_blocks)].copy()
     validation = features.loc[hour_blocks == validation_block].copy()
