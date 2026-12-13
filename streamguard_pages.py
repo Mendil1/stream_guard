@@ -18,6 +18,7 @@ import streamguard_data as data
 import streamguard_style as style
 import streamguard_ui as ui
 from streamguard_data import AppContext, Selection
+from streamguard_model import DEFAULT_FEATURE_SET, model_features
 
 
 def _as_dict(value) -> dict:
@@ -747,6 +748,69 @@ def render_benchmark(context: AppContext, selection: Selection) -> None:
         f"Validation PR-AUC was {style.fmt_float(validation.get('pr_auc'))}."
     )
 
+    if context.has_cv:
+        cv_summary = _as_dict(context.cv.get("summary"))
+        cv_config = _as_dict(context.cv.get("config"))
+        ui.render_section(
+            "Cross-validation stability",
+            "Expanding-window folds over one-hour blocks. Each fold trains on "
+            "every earlier block, selects a threshold on the next block, and "
+            "scores the following block once.",
+            eyebrow="Robustness",
+        )
+
+        def _aggregate_text(aggregate):
+            aggregate = _as_dict(aggregate)
+            if not aggregate:
+                return "\u2014"
+            return (
+                f"{style.fmt_float(aggregate.get('mean'), 3)} "
+                f"\u00b1 {style.fmt_float(aggregate.get('std'), 3)}"
+            )
+
+        cv_rows = []
+        for method, label in (
+            ("isolation_forest", "Isolation Forest"),
+            ("robust_z", "Robust z-score"),
+            ("rules", "Rules"),
+        ):
+            metrics = _as_dict(cv_summary.get(method))
+            cv_rows.append(
+                [
+                    label,
+                    _aggregate_text(metrics.get("pr_auc")),
+                    _aggregate_text(metrics.get("f1")),
+                    style.fmt_int(
+                        _as_dict(metrics.get("pr_auc")).get("n")
+                    ),
+                ]
+            )
+        ui.render_table(
+            ["Method", "PR-AUC mean \u00b1 std", "F1 mean \u00b1 std", "Folds"],
+            cv_rows,
+            numeric=(1, 2, 3),
+            caption="Fold metrics are computed on each fold's test block.",
+        )
+        cv_plot = _plot_path(
+            "plots/15_cv_folds.png", Path(__file__).resolve().parent
+        )
+        if cv_plot is not None:
+            st.image(
+                str(cv_plot),
+                caption=(
+                    "Per-fold PR-AUC and F1. Dotted lines mark each method's "
+                    "mean; the final fold mirrors the headline split."
+                ),
+                alt="Cross-validation fold stability",
+                width="stretch",
+            )
+        st.caption(
+            f"{style.fmt_int(cv_config.get('folds_used'))} folds over "
+            f"{style.fmt_int(cv_config.get('blocks_total'))} hour blocks. "
+            "Fold metrics use the same planted-anomaly benchmark, so they are "
+            "a stability check rather than human-labeled accuracy."
+        )
+
     ui.render_section(
         "Recall by planted pattern",
         "How well each method recovers each synthetic anomaly type.",
@@ -946,6 +1010,23 @@ def render_benchmark(context: AppContext, selection: Selection) -> None:
         )
 
 
+def _model_step_copy() -> str:
+    """Describe the deployed feature set without hard-coding the count."""
+    deployed = len(model_features(DEFAULT_FEATURE_SET))
+    if DEFAULT_FEATURE_SET == "enriched":
+        return (
+            f"An Isolation Forest scores {deployed} activity features from the "
+            "promoted enriched set, with median imputation and a fixed random "
+            "seed."
+        )
+    enriched = len(model_features("enriched"))
+    return (
+        f"An Isolation Forest scores {deployed} activity features, with median "
+        "imputation and a fixed random seed. A pre-registered ablation compares "
+        f"this base set with a {enriched}-feature enriched variant."
+    )
+
+
 def render_methods(context: AppContext, selection: Selection) -> None:
     """Methods and limitations page."""
     snapshot = context.snapshot
@@ -989,8 +1070,8 @@ def render_methods(context: AppContext, selection: Selection) -> None:
             (
                 "Feature",
                 "DuckDB aggregates events into aligned five-minute UTC "
-                "account windows with volume, deletion, link, and text "
-                "statistics.",
+                "account windows with volume, deletion, link, text-shape, "
+                "language, and reply statistics.",
             ),
             (
                 "Detect",
@@ -999,8 +1080,7 @@ def render_methods(context: AppContext, selection: Selection) -> None:
             ),
             (
                 "Model",
-                "An Isolation Forest scores four activity features, with "
-                "median imputation and a fixed random seed.",
+                _model_step_copy(),
             ),
             (
                 "Evaluate",
@@ -1086,7 +1166,8 @@ def render_methods(context: AppContext, selection: Selection) -> None:
 
     ui.render_section(
         "Isolation Forest",
-        "Unsupervised scoring over four activity features.",
+        f"Unsupervised scoring over {len(model_features(DEFAULT_FEATURE_SET))} "
+        f"activity features ({DEFAULT_FEATURE_SET} set).",
         eyebrow="Model",
     )
     benchmark = _as_dict(context.benchmark)
@@ -1101,7 +1182,11 @@ def render_methods(context: AppContext, selection: Selection) -> None:
                 style.fmt_float(model.get("contamination") or 0.02, 3),
             ),
             ("Random state", style.fmt_int(model.get("random_state") or 42)),
-            ("Inputs", "4 activity features"),
+            (
+                "Inputs",
+                f"{len(model_features(DEFAULT_FEATURE_SET))} activity "
+                f"features ({DEFAULT_FEATURE_SET} set)",
+            ),
             ("Preprocessing", "Median imputation"),
             ("Score", "Negative decision function (larger = more unusual)"),
             (
@@ -1196,6 +1281,14 @@ def render_methods(context: AppContext, selection: Selection) -> None:
                 "per-pattern recall",
             ],
             ["Baselines", "Rules and a robust z-score (median/MAD) model"],
+            [
+                "Robustness",
+                "Expanding-window cross-validation over hour blocks",
+            ],
+            [
+                "Feature ablation",
+                "Pre-registered promotion rule for the enriched feature set",
+            ],
             ["Confidence intervals", "300 bootstrap iterations"],
             [
                 "Labels",
@@ -1249,12 +1342,24 @@ def render_methods(context: AppContext, selection: Selection) -> None:
         "What this prototype can and cannot support.",
         eyebrow="Caveats",
     )
+    if snapshot["windows"] and snapshot["start"] is not None:
+        start = snapshot["start"].strftime("%Y-%m-%d")
+        end = snapshot["end"].strftime("%Y-%m-%d")
+        span = start if start == end else f"{start} to {end}"
+        coverage_limit = (
+            f"Short, gapped sample: {style.fmt_int(snapshot['blocks'])} hour "
+            f"blocks ({span})"
+        )
+    else:
+        coverage_limit = "Short, gapped sample"
     ui.render_table(
         ["Limitation", "Consequence"],
         [
             [
-                "One-day snapshot, five hour blocks",
-                "Not representative of Bluesky or of normal weekly variation.",
+                coverage_limit,
+                "Sessions cover short intervals separated by breaks, so fast "
+                "bursts between sessions are missed; the sample is not "
+                "representative of Bluesky or of normal weekly variation.",
             ],
             [
                 "Synthetic labels",

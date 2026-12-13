@@ -44,8 +44,8 @@ PAGE_COPY = {
     ),
     "Benchmark": (
         "Labeled evaluation",
-        "Held-out performance on a planted-anomaly test block, using a "
-        "threshold selected on validation data before the test block was seen.",
+        "Held-out performance, cross-validation stability, and a feature "
+        "ablation, all on planted-anomaly benchmarks.",
     ),
     "Explain": (
         "Why the model flags",
@@ -55,7 +55,7 @@ PAGE_COPY = {
     "Methods & limits": (
         "How it works",
         "Collection, feature construction, detection, evaluation protocol, "
-        "privacy boundaries, and the limits of a one-day prototype.",
+        "privacy boundaries, and the limits of this prototype.",
     ),
 }
 
@@ -239,8 +239,9 @@ with st.sidebar:
 
     with st.expander("About & limitations"):
         st.markdown(
-            "**Scope.** A one-day historical snapshot of public Bluesky "
-            "activity, reviewed as aggregate candidates.\n\n"
+            "**Scope.** A historical snapshot of public Bluesky activity, "
+            "collected in short spaced sessions and reviewed as aggregate "
+            "candidates.\n\n"
             "**Privacy.** DIDs, handles, post text, and row-level account "
             "histories are not displayed or exported by the dashboard.\n\n"
             "**Benchmark.** Planted anomalies create synthetic labels for a "
