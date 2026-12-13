@@ -13,6 +13,7 @@ import pandas as pd
 
 import make_submission
 import streamguard_charts
+import streamguard_cv
 import streamguard_data
 import streamguard_detect
 import streamguard_evaluate
@@ -343,6 +344,124 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(set(streamguard_model.FEATURE_SETS), {"base", "enriched"})
         with self.assertRaisesRegex(ValueError, "Unknown feature set"):
             streamguard_model.model_features("missing")
+
+
+class CrossValidationTests(unittest.TestCase):
+    @staticmethod
+    def _features(block_sizes, start="2026-10-28 10:00"):
+        rows = []
+        for offset, size in enumerate(block_sizes):
+            block = pd.Timestamp(start, tz="UTC") + pd.Timedelta(hours=offset)
+            for index in range(size):
+                rows.append(
+                    {
+                        "did": f"did:example:{offset}-{index}",
+                        "window_start": block
+                        + pd.Timedelta(minutes=5 * (index % 12)),
+                        "posts_created": float(index % 7),
+                        "delete_count": float(index % 3),
+                        "links_count": float(index % 4),
+                        "avg_text_length": 20.0 + (index % 5),
+                    }
+                )
+        return pd.DataFrame(rows)
+
+    def test_rolling_origin_folds_are_time_ordered_and_disjoint(self):
+        features = self._features([20, 20, 20, 20, 20])
+        folds = streamguard_cv.rolling_origin_folds(
+            features, min_train_rows=1, min_eval_rows=1
+        )
+        self.assertEqual(len(folds), 3)
+        blocks = sorted(
+            pd.to_datetime(features["window_start"], utc=True)
+            .dt.floor("1h")
+            .unique()
+        )
+        for index, fold in enumerate(folds):
+            self.assertEqual(list(fold["train_blocks"]), list(blocks[: index + 1]))
+            self.assertEqual(fold["validation_block"], blocks[index + 1])
+            self.assertEqual(fold["test_block"], blocks[index + 2])
+            self.assertFalse(set(fold["train_blocks"]) & {fold["validation_block"]})
+            self.assertFalse({fold["validation_block"]} & {fold["test_block"]})
+
+    def test_rolling_origin_skips_small_training_blocks(self):
+        features = self._features([5, 200, 200, 200, 200])
+        folds = streamguard_cv.rolling_origin_folds(
+            features, min_train_rows=100, min_eval_rows=10
+        )
+        self.assertEqual(len(folds), 2)
+        blocks = sorted(
+            pd.to_datetime(features["window_start"], utc=True)
+            .dt.floor("1h")
+            .unique()
+        )
+        self.assertEqual(folds[0]["validation_block"], blocks[2])
+        self.assertEqual(folds[0]["test_block"], blocks[3])
+        self.assertEqual(folds[-1]["test_block"], blocks[-1])
+
+    def test_select_folds_evenly_spaced_and_includes_last(self):
+        folds = [{"fold": index} for index in range(10)]
+        selected = streamguard_cv.select_folds(folds, max_folds=4)
+        self.assertEqual(len(selected), 4)
+        self.assertIs(selected[-1], folds[-1])
+        indices = [fold["fold"] for fold in selected]
+        self.assertEqual(indices, sorted(set(indices)))
+        self.assertEqual(streamguard_cv.select_folds(folds, None), folds)
+
+    def test_summarize_reports_mean_and_std(self):
+        folds = [
+            {
+                "isolation_forest": {"pr_auc": 0.5, "f1": 0.4},
+                "robust_z": {"pr_auc": 0.4, "f1": 0.3},
+                "rules": {"f1": 0.2},
+            },
+            {
+                "isolation_forest": {"pr_auc": 0.7, "f1": 0.6},
+                "robust_z": {"pr_auc": 0.6, "f1": 0.5},
+                "rules": {"f1": 0.4},
+            },
+        ]
+        summary = streamguard_cv.summarize(folds)
+        self.assertAlmostEqual(summary["isolation_forest"]["f1"]["mean"], 0.5)
+        self.assertAlmostEqual(summary["isolation_forest"]["f1"]["std"], 0.1)
+        self.assertEqual(summary["isolation_forest"]["f1"]["n"], 2)
+        self.assertNotIn("pr_auc", summary["rules"])
+
+    def test_evaluate_fold_is_deterministic_and_identifier_free(self):
+        features = self._features([200, 200, 200])
+        folds = streamguard_cv.rolling_origin_folds(
+            features, min_train_rows=1, min_eval_rows=1
+        )
+        first = streamguard_cv.evaluate_fold(
+            features, folds[0], anomaly_fraction=0.05, seed=7
+        )
+        second = streamguard_cv.evaluate_fold(
+            features, folds[0], anomaly_fraction=0.05, seed=7
+        )
+        self.assertEqual(first["isolation_forest"], second["isolation_forest"])
+        self.assertEqual(first["robust_z"], second["robust_z"])
+        self.assertEqual(first["rules"], second["rules"])
+        self.assertEqual(first["test_injected"], second["test_injected"])
+        self.assertNotIn("did", json.dumps(first))
+
+    def test_plot_cv_writes_figure(self):
+        folds = [
+            {
+                "isolation_forest": {"pr_auc": 0.8, "f1": 0.7},
+                "robust_z": {"pr_auc": 0.7, "f1": 0.6},
+                "rules": {"f1": 0.5},
+            },
+            {
+                "isolation_forest": {"pr_auc": 0.82, "f1": 0.72},
+                "robust_z": {"pr_auc": 0.72, "f1": 0.62},
+                "rules": {"f1": 0.52},
+            },
+        ]
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "cv.png"
+            streamguard_cv.plot_cv(folds, output)
+            self.assertTrue(output.is_file())
+            self.assertGreater(output.stat().st_size, 0)
 
 
 class ReportPrivacyTests(unittest.TestCase):
