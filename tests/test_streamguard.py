@@ -9,15 +9,19 @@ from unittest.mock import patch
 import zipfile
 
 import duckdb
+import numpy as np
 import pandas as pd
 
 import make_submission
+import streamguard_benchmark
 import streamguard_charts
 import streamguard_cv
 import streamguard_data
 import streamguard_detect
 import streamguard_evaluate
+import streamguard_explain
 import streamguard_features
+import streamguard_forest
 import streamguard_ingest
 import streamguard_model
 import streamguard_report
@@ -462,6 +466,268 @@ class CrossValidationTests(unittest.TestCase):
             streamguard_cv.plot_cv(folds, output)
             self.assertTrue(output.is_file())
             self.assertGreater(output.stat().st_size, 0)
+
+
+def _tiny_features(rows_per_block=80, blocks=4):
+    """Small four-block feature table shared by the explain/forest tests."""
+    start = pd.Timestamp("2026-10-28 10:00", tz="UTC")
+    rows = []
+    for block in range(blocks):
+        for index in range(rows_per_block):
+            rows.append(
+                {
+                    "did": f"did:example:{block}-{index}",
+                    "window_start": start
+                    + pd.Timedelta(hours=block, minutes=5 * (index % 12)),
+                    "posts_created": float(index % 20),
+                    "delete_count": float(index % 4),
+                    "links_count": float((index * 3) % 15),
+                    "avg_text_length": 20.0 + (index % 40),
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+class ExplainabilityTests(unittest.TestCase):
+    def setUp(self):
+        self.features = list(streamguard_model.model_features("base"))
+        self.train = _tiny_features()
+        self.model = streamguard_benchmark.fit_model(
+            self.train, 0.1, n_estimators=12, max_samples=96
+        )
+        test = self.train.iloc[-80:].copy()
+        self.benchmark, _ = streamguard_benchmark.inject_anomalies(
+            test, 8, np.random.default_rng(0)
+        )
+        self.labels = self.benchmark["label"].to_numpy(dtype=int)
+
+    def test_permutation_importance_ranks_and_is_deterministic(self):
+        first = streamguard_explain.permutation_importance(
+            self.model,
+            self.benchmark,
+            self.labels,
+            self.features,
+            repeats=2,
+            seed=0,
+        )
+        second = streamguard_explain.permutation_importance(
+            self.model,
+            self.benchmark,
+            self.labels,
+            self.features,
+            repeats=2,
+            seed=0,
+        )
+        self.assertEqual(first, second)
+        drops = [row["mean_drop"] for row in first["features"]]
+        self.assertEqual(drops, sorted(drops, reverse=True))
+        self.assertGreaterEqual(first["baseline_pr_auc"], 0.0)
+        self.assertLessEqual(first["baseline_pr_auc"], 1.0)
+        self.assertEqual(
+            {row["feature"] for row in first["features"]}, set(self.features)
+        )
+
+    def test_split_importance_shares_sum_to_one(self):
+        rows = streamguard_explain.split_importance(self.model, self.features)
+        self.assertEqual({row["feature"] for row in rows}, set(self.features))
+        self.assertAlmostEqual(sum(row["share"] for row in rows), 1.0, places=3)
+        self.assertAlmostEqual(
+            sum(row["depth_weighted_share"] for row in rows), 1.0, places=3
+        )
+
+    def test_isolation_depths_and_local_records_are_anonymous(self):
+        imputer, estimator = streamguard_explain._parts(self.model)
+        imputed = imputer.transform(
+            self.benchmark[self.features].apply(pd.to_numeric, errors="coerce")
+        )
+        depths, isolating = streamguard_explain.isolation_depths(
+            estimator, imputed, tree_limit=4
+        )
+        self.assertEqual(depths.shape, (len(imputed),))
+        self.assertTrue((depths > 0).all())
+        self.assertEqual(isolating.shape, imputed.shape)
+
+        scores = -estimator.decision_function(imputed)
+        records = streamguard_explain.local_explanations(
+            self.benchmark,
+            scores,
+            self.model,
+            self.train,
+            feature_set="base",
+            threshold=0.0,
+            limit=10,
+            depth_sample=50,
+            seed=0,
+        )
+        self.assertTrue(records)
+        expected = {
+            "window_start",
+            "anomaly_score",
+            "is_flagged",
+            "label",
+            "pattern",
+            "isolation_depth_mean",
+            "depth_percentile",
+            "isolating_feature",
+            "top_deviating_feature",
+            "top_deviation_z",
+        }
+        self.assertTrue(expected <= set(records[0]))
+        serialized = json.dumps(records)
+        self.assertNotIn('"did"', serialized)
+        self.assertNotIn("did:plc:", serialized)
+
+    def test_hyperparameter_sweep_covers_each_parameter_and_defaults(self):
+        rows = streamguard_explain.hyperparameter_sweep(
+            self.train,
+            self.benchmark,
+            self.labels,
+            feature_set="base",
+            seed=0,
+            contamination=0.1,
+            n_estimators_options=(200, 20),
+            sample_options=(32, 10_000_000),
+            contamination_options=(0.05, 0.1),
+        )
+        self.assertEqual(
+            {row["parameter"] for row in rows},
+            {"n_estimators", "max_samples", "contamination"},
+        )
+        self.assertEqual(len([row for row in rows if row.get("default")]), 3)
+        samples = {
+            row["max_samples"]
+            for row in rows
+            if row["parameter"] == "max_samples"
+        }
+        self.assertEqual(samples, {"auto", 32})
+
+
+class ForestViewTests(unittest.TestCase):
+    def setUp(self):
+        self.features = list(streamguard_model.model_features("base"))
+        self.train = _tiny_features()
+        self.model = streamguard_benchmark.fit_model(
+            self.train, 0.1, n_estimators=8, max_samples=64
+        )
+        imputer, self.estimator = streamguard_forest._parts(self.model)
+        test = self.train.iloc[-80:].copy()
+        self.benchmark, _ = streamguard_benchmark.inject_anomalies(
+            test, 8, np.random.default_rng(1)
+        )
+        self.imputed = imputer.transform(
+            self.benchmark[self.features].apply(pd.to_numeric, errors="coerce")
+        )
+
+    def test_export_tree_respects_depth_and_links_children(self):
+        tree = streamguard_forest.export_tree(
+            self.estimator, self.features, max_depth=2
+        )
+        nodes = tree["nodes"]
+        self.assertEqual(nodes[0]["id"], 0)
+        self.assertIsNone(nodes[0]["parent"])
+        self.assertTrue(all(node["depth"] <= 2 for node in nodes))
+        by_id = {node["id"]: node for node in nodes}
+        for node in nodes:
+            if node["depth"] == 2:
+                self.assertTrue(node["leaf"] or node["truncated"])
+            for child in (node["left"], node["right"]):
+                if child is not None:
+                    self.assertIn(child, by_id)
+                    self.assertEqual(by_id[child]["parent"], node["id"])
+
+    def test_score_surface_covers_injected_range_and_matches_threshold(self):
+        surface = streamguard_forest.score_surface(
+            self.model,
+            self.train,
+            self.benchmark,
+            feature_set="base",
+            x_feature="posts_created",
+            y_feature="links_count",
+            grid_size=7,
+            threshold=0.0,
+        )
+        again = streamguard_forest.score_surface(
+            self.model,
+            self.train,
+            self.benchmark,
+            feature_set="base",
+            x_feature="posts_created",
+            y_feature="links_count",
+            grid_size=7,
+            threshold=0.0,
+        )
+        self.assertEqual(surface["scores"].shape, (7, 7))
+        self.assertTrue(np.allclose(surface["scores"], again["scores"]))
+        planted = self.benchmark.loc[
+            self.benchmark["label"] == 1, "posts_created"
+        ].max()
+        self.assertGreaterEqual(surface["x"][-1], planted)
+
+        rows = streamguard_forest.surface_rows(surface, 0.0)
+        self.assertEqual(len(rows), 49)
+        for row in rows:
+            self.assertEqual(
+                row["above_threshold"], row["anomaly_score"] >= 0.0
+            )
+
+    def test_representative_paths_cover_patterns_and_match_depth(self):
+        scores = -self.estimator.decision_function(self.imputed)
+        meta = streamguard_forest.representative_rows(self.benchmark, scores)
+        self.assertTrue(meta)
+        picked = self.imputed[[item["row_index"] for item in meta]]
+        paths = streamguard_forest.isolation_paths(
+            self.estimator, picked, meta, self.features
+        )
+        self.assertEqual(len(paths), len(meta))
+        self.assertEqual(len({path["pattern"] for path in paths}), len(paths))
+        for path in paths:
+            self.assertEqual(len(path["steps"]), path["path_depth"])
+            for depth, step in enumerate(path["steps"]):
+                self.assertEqual(step["depth"], depth)
+                self.assertIn(step["direction"], {"left", "right"})
+
+    def test_figures_write_without_identifiers(self):
+        tree = streamguard_forest.export_tree(
+            self.estimator, self.features, max_depth=2
+        )
+        surface = streamguard_forest.score_surface(
+            self.model,
+            self.train,
+            self.benchmark,
+            feature_set="base",
+            x_feature="posts_created",
+            y_feature="links_count",
+            grid_size=6,
+            threshold=0.0,
+        )
+        scores = -self.estimator.decision_function(self.imputed)
+        meta = streamguard_forest.representative_rows(self.benchmark, scores)
+        paths = streamguard_forest.isolation_paths(
+            self.estimator,
+            self.imputed[[item["row_index"] for item in meta]],
+            meta,
+            self.features,
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            outputs = [
+                Path(temporary) / "surface.png",
+                Path(temporary) / "paths.png",
+                Path(temporary) / "tree.png",
+            ]
+            streamguard_forest.plot_surface(
+                surface,
+                self.benchmark,
+                self.model,
+                outputs[0],
+                feature_set="base",
+                threshold=0.0,
+            )
+            streamguard_forest.plot_paths(paths, outputs[1])
+            streamguard_forest.plot_tree(tree, outputs[2])
+            for output in outputs:
+                self.assertTrue(output.is_file())
+                self.assertGreater(output.stat().st_size, 0)
+        self.assertNotIn("did:plc:", json.dumps(paths))
 
 
 class ReportPrivacyTests(unittest.TestCase):

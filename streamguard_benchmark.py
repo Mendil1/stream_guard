@@ -182,16 +182,25 @@ def rule_flags_for(features):
     )
 
 
-def fit_model(train, contamination, feature_set=DEFAULT_FEATURE_SET):
+def fit_model(
+    train,
+    contamination,
+    feature_set=DEFAULT_FEATURE_SET,
+    *,
+    n_estimators=200,
+    max_samples="auto",
+    random_state=RANDOM_STATE,
+):
     """Fit an Isolation Forest on the clean training period."""
     columns = model_features(feature_set)
     train_values = train.loc[:, columns].apply(pd.to_numeric, errors="coerce")
     model = make_pipeline(
         SimpleImputer(strategy="median"),
         IsolationForest(
-            n_estimators=200,
+            n_estimators=n_estimators,
+            max_samples=max_samples,
             contamination=contamination,
-            random_state=RANDOM_STATE,
+            random_state=random_state,
             n_jobs=-1,
         ),
     )

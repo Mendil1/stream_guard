@@ -30,6 +30,10 @@ call :run_step streamguard_benchmark.py
 if errorlevel 1 exit /b 1
 call :run_step streamguard_cv.py
 if errorlevel 1 exit /b 1
+call :run_step streamguard_explain.py
+if errorlevel 1 exit /b 1
+call :run_step streamguard_forest.py
+if errorlevel 1 exit /b 1
 
 :start_demo
 if not exist "%PROJECT_ROOT%data\features\account_activity_5min.csv" goto missing_outputs
