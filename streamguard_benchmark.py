@@ -214,7 +214,15 @@ def make_anomaly_row(pattern, window_start, index, rng):
         "links_count": links,
         "avg_text_length": round(text, 2),
         "posts_per_minute": round(posts / 5.0, 2),
-        **enriched_pattern_values(pattern, posts, links, text, rng),
+        **enriched_pattern_values(
+            pattern,
+            posts,
+            links,
+            text,
+            np.random.default_rng(
+                1_000_003 + index * 97 + sum(ord(char) for char in pattern)
+            ),
+        ),
         "label": 1,
         "pattern": pattern,
     }
