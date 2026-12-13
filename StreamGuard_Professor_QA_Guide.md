@@ -4,7 +4,7 @@ Use this to understand the project and explain it in your own words. Be precise:
 
 ## 30-second explanation
 
-> StreamGuard is an academic anomaly-detection prototype for public Bluesky post activity. It collects post events, groups them by account into five-minute windows, and describes each window with activity features such as post count, deletions, links, and average text length. It compares simple explainable rules with Isolation Forest and displays aggregate results in a four-page local dashboard. Because the real snapshot has no human labels, it also runs a time-ordered synthetic benchmark with planted anomalies. Alerts remain candidates for human review, not proven spam detections.
+> StreamGuard is an academic anomaly-detection prototype for public Bluesky post activity. It collects post events, groups them by account into five-minute windows, and describes each window with activity features such as post count, deletions, links, and average text length. It compares simple explainable rules with Isolation Forest and displays aggregate results in a five-page local dashboard. Because the real snapshot has no human labels, it also runs a time-ordered synthetic benchmark with planted anomalies, expanding-window cross-validation, a feature ablation, and model explanations. Alerts remain candidates for human review, not proven spam detections.
 
 ## Likely professor questions
 
@@ -71,21 +71,29 @@ The real snapshot has no human labels, so agreement between rule and model candi
 
 For detection metrics, the project uses a **time-ordered synthetic benchmark**. The five UTC hour blocks are split in order: the earliest blocks train a clean Isolation Forest, the penultimate block selects the threshold, and the final block is evaluated once. Validation and test each receive planted anomaly windows at roughly 1%. On 34,696 test rows plus 347 planted anomalies, Isolation Forest reached PR-AUC 0.800 (95% CI 0.755–0.848), F1 0.820, precision 0.732, and recall 0.931 at threshold 0.076625. These metrics measure recovery of known planted patterns, not real-world spam prevalence or human-verified accuracy.
 
+Because one split can be lucky, the project also runs **expanding-window cross-validation** over hour blocks: each fold trains on all earlier blocks, chooses a threshold on the next block, and tests on the following block. The last fold reproduces the headline split. With a short snapshot only a few folds exist, so this is a stability check rather than a precise confidence interval.
+
+The **feature ablation** compares the base four features with an enriched 15-feature set on identical splits. The promotion rule was fixed in advance: validation PR-AUC must improve by at least 0.01, the bootstrap intervals must not overlap, and no planted-pattern recall may drop by more than 0.05. If any condition fails, the base set stays deployed and the negative result is reported.
+
+For **explanations**, permutation importance measures how much validation PR-AUC drops when one feature is shuffled; split frequency shows which features the trees use; an eleven-point sweep shows sensitivity to tree count and sample size. The forest module adds a two-dimensional score surface, representative isolation paths, and a depth-limited tree view. These describe the fitted forest, not causal effects, and they export no identifiers.
+
 ### 13. Does a flagged window mean spam or a bot?
 
 No. It means only that the window met an experimental rule or looked unusual to the model. A journalist or active community account could also behave unusually. A human would need context and a valid review protocol before drawing conclusions.
 
 ### 14. What does the dashboard show, and what does it hide?
 
-It has four pages. **Overview** shows snapshot KPIs, activity by hour block, candidate composition, and a benchmark teaser. **Candidates** shows the review queue, method agreement, rule-trigger counts, and contamination sensitivity. **Benchmark** shows held-out metrics, per-pattern recall, and diagnostic figures; these results are fixed and do not change with sidebar filters. **Methods & limits** documents the pipeline, features, rules, model configuration, evaluation protocol, and privacy boundaries.
+It has five pages. **Overview** shows snapshot KPIs, activity by hour block, candidate composition, and a benchmark teaser. **Candidates** shows the review queue, method agreement, rule-trigger counts, and contamination sensitivity. **Benchmark** shows held-out metrics, per-pattern recall, cross-validation stability, the feature-ablation decision, and diagnostic figures; these results are fixed and do not change with sidebar filters. **Explain** shows permutation and split importance, hyperparameter sensitivity, local explanations, the anomaly score surface, isolation paths, and a shallow tree view. **Methods & limits** documents the pipeline, features, rules, model configuration, evaluation protocol, and privacy boundaries.
 
 It shows aggregates only and does not show individual candidate rows or post text. Local feature files contain account identifiers for grouping, and row-level timestamps/features can still be linkable, so those files remain private. The submission ZIP contains only code, aggregate materials, and a synthetic fixture.
 
 ### 15. What are the biggest limitations?
 
 - Historical data may have gaps and covers only one short period.
+- Sampling sessions are short and separated, so bursts between sessions are missed.
 - There are no human-verified labels; the benchmark uses planted synthetic anomalies and assumes non-injected rows are normal.
 - The test block is only four five-minute windows, so benchmark estimates are sensitive to this sample.
+- Only a few cross-validation folds are available, so stability estimates are coarse.
 - Rule thresholds and model settings are exploratory.
 - The model does not analyze post meaning, account relationships, coordinated networks, or activity sequence.
 - Unusual activity is not proof of harmful intent.
@@ -103,8 +111,8 @@ First obtain topic approval. Then collect a fresh, bounded sample using the curs
 
 1. Start `.\run_demo.cmd` to show the prepared local dashboard; it does not collect data. Stop it with **Ctrl+C** after the demo.
 2. Explain the question and emphasize that alerts are candidates, not verdicts.
-3. Walk through Overview, Candidates, Benchmark, and Methods & limits. Show the benchmark headline metrics and explain that labels are synthetic planted anomalies.
-4. In VS Code, trace `streamguard_ingest.py` → `streamguard_features.py` → `streamguard_detect.py` / `streamguard_model.py` → `streamguard_benchmark.py` → `streamguard_app.py`.
+3. Walk through Overview, Candidates, Benchmark, Explain, and Methods & limits. Show the benchmark headline metrics, cross-validation stability, the ablation decision, and the explanation views; explain that labels are synthetic planted anomalies.
+4. In VS Code, trace `streamguard_ingest.py` → `streamguard_features.py` → `streamguard_detect.py` / `streamguard_model.py` → `streamguard_benchmark.py` → `streamguard_cv.py` / `streamguard_explain.py` → `streamguard_app.py`.
 5. If you want a data-safe pipeline demonstration, `.\run_sample.cmd` uses the synthetic fixture.
 
 ## Terms to know

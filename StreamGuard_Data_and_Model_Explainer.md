@@ -21,7 +21,7 @@ The current collector requests post commits only. The **historical** dataset was
 1. **Collect and preserve:** raw events are appended to JSON Lines (JSONL), one JSON object per line. A second JSONL file contains normalized fields for analysis while retaining the original envelope.
 2. **Validate and resume:** malformed live messages are counted and skipped. If saved JSONL is malformed, the analysis scripts stop with an error instead of silently ignoring data. The cursor is checkpointed after raw and normalized writes; reconnects resume from the latest sequence. Replayed post events are removed later when their identifying event fields are available.
 3. **Filter and group:** DuckDB reads normalized JSONL, keeps post `create` and `delete` events, and groups by DID and aligned five-minute UTC window. Updates and non-post events do not contribute to the feature table.
-4. **Create features:** each account/window gets created-post count, delete count, recognized link-facet count, average available created-post text length, and posts per minute (`created posts / 5`). Posts per minute is descriptive and is left out of the model because it duplicates post count.
+4. **Create features:** each account/window gets created-post count, delete count, recognized link-facet count, average available created-post text length, and posts per minute (`created posts / 5`). Posts per minute is descriptive and is left out of the model because it duplicates post count. An enriched candidate set adds language variety, non-English share, reply share, hashtag and mention counts, text-length maximum and spread, duplicate-text share, short-post share, link density, and distinct link hosts. Post text is used only transiently to compute counts and is not exported. Jetstream has language tags but no location field, so the project makes no geographic claims.
 
 The historical output has **175,718 account/window rows** for **105,401 accounts**. These numbers describe the available snapshot, which may have gaps.
 
@@ -38,6 +38,8 @@ The historical output has **175,718 account/window rows** for **105,401 accounts
 | `data/reports/model_scores.csv` | Model features, score, and candidate flag; no DID, but also potentially linkable. |
 | `data/reports/*summary*` | Aggregate counts, model settings, and evaluation summaries. |
 | `data/reports/evaluation_labeled.json` | Synthetic benchmark metrics, split sizes, per-pattern recall, and plot paths. |
+| `data/reports/evaluation_cv.json`, `evaluation_ablation.json` | Cross-validation folds and the pre-registered base-vs-enriched ablation decision. |
+| `data/reports/explain_global.json`, `explain_local.csv`, `forest_tree.json`, `forest_surface.csv` | Global/local explanations and forest views; aggregate or synthetic, no DIDs or text. |
 | `data/reports/benchmark_test_scores.csv` | Row-level test scores with planted labels; no DID or post text, but exact windows/features can be linkable. |
 
 The dashboard displays aggregate charts and grouped counts, not individual account windows. The submission ZIP excludes the real `data/` folder and includes only code, aggregate materials, and a synthetic fixture.
@@ -51,7 +53,7 @@ Isolation Forest is **unsupervised**: it does not learn from labeled examples of
 3. link count; and
 4. average created-post text length.
 
-The implementation first converts these columns to numbers and fills missing values with each feature's median. It then fits a scikit-learn `IsolationForest` with **200 trees**, a fixed random seed of **42**, and default **contamination of 2%**.
+The implementation first converts these columns to numbers and fills missing values with each feature's median. It then fits a scikit-learn `IsolationForest` with **200 trees**, a fixed random seed of **42**, and default **contamination of 2%**. A richer 15-feature variant is evaluated separately and replaces these inputs only if a promotion rule fixed in advance is met.
 
 In each tree, random feature splits repeatedly divide the rows. A window that is separated from other windows after relatively few splits has a shorter isolation path and is treated as more unusual. The model's decision score is negated so that **higher `anomaly_score` means more unusual**. The model marks predicted outliers (`-1`) as candidates.
 
@@ -69,10 +71,12 @@ Because the real snapshot has no human labels, the project runs a **time-ordered
 
 The Isolation Forest is fit once on the clean training block; the validation-selected threshold is then applied unchanged to test. The same protocol is applied to a robust z-score baseline. On test, Isolation Forest reached PR-AUC 0.800, F1 0.820, precision 0.732, and recall 0.931. The robust z-score reached PR-AUC 0.706 and F1 0.785; the rules reached F1 0.713 with recall 1.000 by construction.
 
+`streamguard_cv.py` repeats this logic over expanding-window folds: each fold trains on earlier hour blocks, selects a threshold on the next block, and tests on the following block. `streamguard_ablation.py` then compares the base and enriched feature sets on identical splits using a promotion rule fixed before the comparison. `streamguard_explain.py` and `streamguard_forest.py` explain the fitted benchmark forest with permutation importance, split frequency, a hyperparameter sweep, isolation depths, a score surface, isolation paths, and a shallow tree view. These checks test stability and transparency; they do not create human labels.
+
 ## What can we conclude?
 
 The rule detector flagged 1,468 windows; Isolation Forest flagged 3,514 at 2%. At that setting, 1,449 windows were flagged by both. This overlap describes agreement only. The synthetic benchmark shows that the pipeline can recover known planted patterns under a time-ordered holdout, but it does not establish real-world spam prevalence or human-verified accuracy. The model also does not understand post meaning, account relationships, coordination, or activity over time.
 
 ## Short explanation for the professor
 
-> We preserve public Jetstream events, normalize them, and aggregate post creates and deletes into account-level five-minute features. Isolation Forest uses four numeric activity features, median-imputes missing values, and flags roughly the configured contamination share as unusual. A time-ordered synthetic benchmark shows controlled recovery of planted patterns, but the real results remain unlabelled review candidates, not validated spam detections.
+> We preserve public Jetstream events, normalize them, and aggregate post creates and deletes into account-level five-minute features. Isolation Forest uses four numeric activity features, median-imputes missing values, and flags roughly the configured contamination share as unusual. A time-ordered synthetic benchmark, expanding-window cross-validation, a pre-registered feature ablation, and model explanations check stability and transparency. The real results remain unlabelled review candidates, not validated spam detections.

@@ -174,25 +174,53 @@
       <div class="callout">Planted synthetic anomalies, not human labels. Metrics measure recovery of known patterns, not real-world spam prevalence.</div>
     </section>
 
-    <section class="slide" aria-label="Slide 8: Limitations and safeguards">
-      <p class="eyebrow">7 · Ethics and limitations</p>
+    <section class="slide" aria-label="Slide 8: Explainability and robustness">
+      <p class="eyebrow">7 · Explainability and robustness</p>
+      <h2>Why the forest flags, and whether it holds up</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>What drives scores</h3>
+          <ul>
+            <li>Permutation importance: validation PR-AUC drop when a feature is shuffled.</li>
+            <li>Split frequency: which features the trees actually use.</li>
+            <li>Local robust-z and isolation depth for individual windows.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Stability and enrichment</h3>
+          <ul>
+            <li>Expanding-window cross-validation over hour blocks.</li>
+            <li>Pre-registered base-vs-enriched ablation; the base stays unless every criterion passes.</li>
+            <li>Hyperparameter sweep over tree count and sample size.</li>
+          </ul>
+        </div>
+      </div>
+      <ul>
+        <li>The Explain page adds a score surface, representative isolation paths, and a depth-limited tree view.</li>
+        <li>Explanations describe the fitted forest, not real-world causes; no DIDs or post text are exported.</li>
+      </ul>
+      <div class="callout">XAI is diagnostic evidence about the model, not evidence that any flagged account is malicious.</div>
+    </section>
+
+    <section class="slide" aria-label="Slide 9: Limitations and safeguards">
+      <p class="eyebrow">8 · Ethics and limitations</p>
       <h2>What these results cannot establish</h2>
       <ul>
         <li>Synthetic labels only: metrics measure planted-pattern recovery, not real spam or human-verified accuracy.</li>
-        <li>One short sample; the test block is only four five-minute windows.</li>
+        <li>One short, gapped sample; the test block is only four five-minute windows and only a few CV folds exist.</li>
         <li>Thresholds are provisional; model candidates depend on contamination.</li>
         <li>Public events can still contain personal data.</li>
       </ul>
       <div class="callout">Raw data, DIDs, and row-level model exports stay local. The dashboard shows aggregate patterns, not individual account windows.</div>
     </section>
 
-    <section class="slide" aria-label="Slide 9: Demo and next steps">
+    <section class="slide" aria-label="Slide 10: Demo and next steps">
       <p class="eyebrow">Demo and next steps</p>
       <h2>From event stream to reviewable patterns</h2>
       <ol>
         <li>Launch the prepared dashboard: <code>.\run_demo.cmd</code>.</li>
-        <li>Walk through Overview, Candidates, Benchmark, and Methods &amp; limits.</li>
-        <li>Trace ingestion → feature building → detection → dashboard in VS Code.</li>
+        <li>Walk through Overview, Candidates, Benchmark, Explain, and Methods &amp; limits.</li>
+        <li>Trace ingestion → feature building → detection → robustness and explanations → dashboard in VS Code.</li>
         <li>Obtain supervisor approval and collect a fresh, cursor-aware sample before making stronger claims.</li>
       </ol>
       <p class="small">Sources: <a href="https://bsky.network/docs/jetstream/">Bluesky Jetstream</a> · Liu et al. (2008), Isolation Forest · <a href="https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html">scikit-learn</a></p>

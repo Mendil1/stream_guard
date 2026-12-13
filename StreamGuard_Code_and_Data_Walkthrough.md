@@ -4,7 +4,7 @@ This guide is a presentation script for explaining **what each file does**, **wh
 
 ## 1. Start with the one-minute overview
 
-> StreamGuard collects public Bluesky post events, stores the original and normalized data, summarizes posts into account-level five-minute windows, and flags unusual windows using rules and Isolation Forest. A four-page dashboard displays aggregate results, and a time-ordered synthetic benchmark reports controlled detection metrics. These are candidates for human review, not confirmed spam or bot detections.
+> StreamGuard collects public Bluesky post events, stores the original and normalized data, summarizes posts into account-level five-minute windows, and flags unusual windows using rules and Isolation Forest. A five-page dashboard displays aggregate results, and a time-ordered synthetic benchmark plus expanding-window cross-validation report controlled detection metrics. A feature ablation and model explanations document what drives the scores. These are candidates for human review, not confirmed spam or bot detections.
 
 Show the prepared dashboard first with `.\run_demo.cmd`. It uses existing local outputs and **does not collect new data**. The server stays open while the dashboard is running; press **Ctrl+C** in that terminal to stop it.
 
@@ -39,10 +39,14 @@ data/raw/events.jsonl     data/staging/events_normalized.jsonl
                                               v
                                      streamguard_benchmark.py
                               synthetic labeled benchmark metrics
+                                                |
+                                                v
+                         ablation / cv / explain / forest
+                     robustness and explanation artifacts
                                                |
                                                v
                                      streamguard_app.py
-                                  four-page aggregate dashboard
+                                  five-page aggregate dashboard
 ```
 
 `streamguard_evaluate.py` compares rules with Isolation Forest at several contamination settings. It calculates its model results from the feature file; it does not simply read the saved `model_scores.csv`. `streamguard_benchmark.py` adds the time-ordered synthetic benchmark: earliest hour blocks train clean, the penultimate block selects the threshold, and the final block is evaluated once.
@@ -102,11 +106,19 @@ Point to `main()` and the split helpers. The five UTC hour blocks are split in t
 
 It writes `data/reports/evaluation_labeled.json`, `data/reports/benchmark_test_scores.csv`, and `plots/09`-`11`. On test, Isolation Forest reached PR-AUC 0.800, F1 0.820, precision 0.732, and recall 0.931. Explain that labels are synthetic and non-injected rows are assumed normal, so these metrics measure recovery of planted patterns, not real-world spam.
 
-### J. `streamguard_app.py` — four-page aggregate dashboard
+### J. `streamguard_ablation.py`, `streamguard_cv.py`, `streamguard_explain.py`, `streamguard_forest.py` — robustness and explanation
 
-Explain that the app loads cached, pruned data through `streamguard_data.py` and renders four pages from `streamguard_pages.py`: Overview, Candidates, Benchmark, and Methods & limits. Charts come from `streamguard_charts.py`; the shared palette and formatting live in `streamguard_style.py`; HTML/CSS components live in `streamguard_ui.py`. Sidebar hour-block and severity filters affect descriptive views, while method-overlap and benchmark results remain global. The app deliberately avoids individual account-window tables because timestamps and features may be linkable to public activity.
+`streamguard_ablation.py` compares the base four-feature set with the enriched 15-feature set on identical splits. The promotion rule was fixed before looking at the outcome: validation PR-AUC must improve by at least 0.01, the bootstrap intervals must not overlap, and no planted-pattern recall may drop by more than 0.05. The decision and reasons go to `evaluation_ablation.json`; `plots/18` shows validation PR curves and per-pattern recall. A negative result is reported honestly and the base set stays deployed.
 
-### K. Supporting files
+`streamguard_cv.py` adds expanding-window rolling-origin folds over one-hour blocks: train on all earlier blocks, select the threshold on the next block, test on the following block. It writes `evaluation_cv.json` and `plots/15`. With a short snapshot only a few folds exist, so this is a stability check, not a precise confidence bound.
+
+`streamguard_explain.py` adds permutation importance, split-frequency importance, an eleven-point hyperparameter sweep, and per-candidate local explanations. Its outputs are `explain_global.json`, `explain_local.csv`, `plots/12`, and `plots/16`. `streamguard_forest.py` adds the two-dimensional anomaly score surface, representative isolation paths, and a depth-limited tree export (`forest_tree.json`, `forest_surface.csv`, `plots/13`, `14`, and `17`). Neither script exports DIDs or post text, and neither should be described as a causal explanation.
+
+### K. `streamguard_app.py` — five-page aggregate dashboard
+
+Explain that the app loads cached, pruned data through `streamguard_data.py` and renders five pages from `streamguard_pages.py`: Overview, Candidates, Benchmark, Explain, and Methods & limits. Charts come from `streamguard_charts.py`; the shared palette and formatting live in `streamguard_style.py`; HTML/CSS components live in `streamguard_ui.py`. Sidebar hour-block and severity filters affect descriptive views, while method-overlap and benchmark results remain global. The app deliberately avoids individual account-window tables because timestamps and features may be linkable to public activity.
+
+### L. Supporting files
 
 - `streamguard_plots.py`: static aggregate charts under `plots/`; uses the same palette as the dashboard.
 - `tests/test_streamguard.py`: checks ingestion/cursor behavior, feature aggregation, rules, model/evaluation behavior, benchmark determinism, dashboard helpers, malformed input handling, and privacy/archive expectations.
@@ -125,17 +137,19 @@ Explain that the app loads cached, pruned data through `streamguard_data.py` and
 | 4 | `data/reports/detection_summary.txt` and `anomaly_alerts.csv` | Rule totals and what the rule detector exported. The CSV is row-level and can be linkable. |
 | 5 | `data/reports/model_summary.json` and `evaluation_summary.json` | Model settings, candidate counts, sensitivity, and rule/model agreement. |
 | 6 | `data/reports/evaluation_labeled.json` | Time-ordered synthetic benchmark metrics, per-pattern recall, and plot paths. |
-| 7 | Dashboard | Aggregate visual summary of the prepared outputs across four pages. |
+| 7 | `data/reports/evaluation_cv.json`, `evaluation_ablation.json`, `explain_global.json`, `forest_tree.json` | Cross-validation stability, the pre-registered feature-ablation decision, global explanations, and the tree export; all aggregate or synthetic. |
+| 8 | Dashboard | Aggregate visual summary of the prepared outputs across five pages. |
 
 Other useful paths: `data/raw/events.jsonl` preserves original messages; `data/state/last_cursor.json` supports collection resumption; `data/logs/` and `data/reports/ingestion_run_*.json` describe collection runs. Treat raw, staging, state, and feature files as local research data. The submission ZIP contains the synthetic fixture, not the real dataset.
 
 ## 5. Suggested live walkthrough
 
 1. Open the dashboard and state the research question and its limits.
-2. In VS Code, follow the code order above: collector → report/features → rules/model → evaluation → benchmark → dashboard.
+2. In VS Code, follow the code order above: collector → report/features → rules/model → evaluation → benchmark → robustness/explanation → dashboard.
 3. Show the synthetic JSONL record, then aggregate reports and feature **schema**; avoid opening real raw/staging contents.
-4. Explain the rule thresholds, then the four model inputs and contamination setting.
+4. Explain the rule thresholds, then the four deployed model inputs, the enrichment ablation, and the contamination setting.
 5. Show candidate counts and sensitivity; then show the benchmark headline metrics and say explicitly that labels are synthetic planted anomalies.
-6. Finish with privacy safeguards, historical collection gaps, and the need for professor approval.
+6. Open Benchmark for cross-validation stability and the ablation decision, then Explain for permutation importance, the score surface, isolation paths, and the tree view.
+7. Finish with privacy safeguards, collection gaps, and the need for professor approval.
 
 Do not spend demo time on `.venv`, `__pycache__`, or `.history`; they are not part of the current analysis pipeline.

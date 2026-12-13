@@ -9,11 +9,11 @@
 
 ## Abstract
 
-StreamGuard is a small data-mining prototype for identifying unusual public post activity in account-level, five-minute windows on Bluesky. It collects Jetstream events, normalizes them as JSON Lines, builds UTC account-window features with DuckDB, applies transparent threshold rules and an Isolation Forest, and presents aggregate results in a local Streamlit dashboard with four pages: Overview, Candidates, Benchmark, and Methods & limits.
+StreamGuard is a small data-mining prototype for identifying unusual public post activity in account-level, five-minute windows on Bluesky. It collects Jetstream events, normalizes them as JSON Lines, builds UTC account-window features with DuckDB, applies transparent threshold rules and an Isolation Forest, and presents aggregate results in a local Streamlit dashboard with five pages: Overview, Candidates, Benchmark, Explain, and Methods & limits.
 
 The prepared historical snapshot contains 258,041 normalized events and 175,718 account/five-minute windows from 105,401 distinct accounts. The explainable baseline flagged 1,468 windows. The Isolation Forest flagged 3,514 windows at a 2% contamination setting. These are candidate volumes, not verified spam or bot detections.
 
-Because the real snapshot has no human labels, the project adds a time-ordered synthetic benchmark. The earliest hour blocks train a clean Isolation Forest, the penultimate block selects the decision threshold, and the final block is evaluated once. On 34,696 test rows plus 347 planted anomalies, the Isolation Forest reached PR-AUC 0.800, F1 0.820, precision 0.732, and recall 0.931 at threshold 0.076625; a robust z-score baseline reached PR-AUC 0.706 and F1 0.785; the rule baseline reached F1 0.713 with recall 1.000. These metrics measure recovery of known planted patterns, not real-world spam prevalence or human-verified accuracy.
+Because the real snapshot has no human labels, the project adds a time-ordered synthetic benchmark. The earliest hour blocks train a clean Isolation Forest, the penultimate block selects the decision threshold, and the final block is evaluated once. On 34,696 test rows plus 347 planted anomalies, the Isolation Forest reached PR-AUC 0.800, F1 0.820, precision 0.732, and recall 0.931 at threshold 0.076625; a robust z-score baseline reached PR-AUC 0.706 and F1 0.785; the rule baseline reached F1 0.713 with recall 1.000. These metrics measure recovery of known planted patterns, not real-world spam prevalence or human-verified accuracy. Expanding-window cross-validation, a pre-registered base-versus-enriched feature ablation, and global/local model explanations probe the stability and transparency of these results.
 
 There is an important collection limitation: the four historical ingestion runs recorded 168 reconnects and were all started without cursor resume. The event timestamps span approximately 10:17-19:15 UTC on 28 October 2026. Because the historical collector did not resume from its cursor after disconnects, missed events are possible and the sample cannot be described as complete or representative. The collector has since been updated to use Jetstream v2, resume from sequence cursors after reconnects, and deduplicate replayed events in feature generation; those fixes do not repair the historical snapshot.
 
@@ -137,7 +137,15 @@ At the validation-selected threshold, the Isolation Forest flagged 441 test wind
 
 PR-AUC is the primary metric because planted anomalies are rare. The Isolation Forest's PR-AUC was 0.800 (95% bootstrap CI 0.755–0.848) and its ROC-AUC was 0.9985 (0.9982–0.9988). The robust z-score reached PR-AUC 0.706 (0.658–0.766) and ROC-AUC 0.9981. Precision at a fixed review budget was 0.770 at 100 windows and 0.815 at 200 windows for the Isolation Forest.
 
-### 5.3 Per-pattern recall
+### 5.3 Robustness, ablation, and explanations
+
+`streamguard_cv.py` performs expanding-window rolling-origin validation over one-hour blocks. Each fold trains on every earlier block, selects a threshold on the next block, and scores the following block once. With the short snapshot only a few folds are available, so estimates remain uncertain; the final fold reproduces the headline split. The fold metrics for the Isolation Forest, robust z-score, and rules are written to `evaluation_cv.json` and `plots/15`.
+
+`streamguard_ablation.py` fits the base four-feature set and the enriched 15-feature set on identical clean training blocks, selects each threshold on the same validation block, and scores the same test block. The promotion rule was fixed before the comparison: validation PR-AUC must improve by at least 0.01, the bootstrap intervals must not overlap, and no planted-pattern recall may drop by more than 0.05. The decision and its reasons are recorded in `evaluation_ablation.json` and `plots/18`; the deployed set remains the base set unless every condition holds.
+
+`streamguard_explain.py` reports permutation importance (the validation PR-AUC drop when one feature is shuffled), split-frequency importance, an eleven-point hyperparameter sweep, and per-candidate local explanations based on robust z-scores and mean isolation depth. `streamguard_forest.py` renders a two-dimensional anomaly score surface, representative isolation paths, and a depth-limited tree diagram. These views describe the benchmark forest, not causal effects, and they export no DIDs or post text.
+
+### 5.4 Per-pattern recall
 
 | Planted pattern | Planted windows | Isolation Forest detected | Isolation Forest recall | Rules recall |
 | --- | ---: | ---: | ---: | ---: |
@@ -148,13 +156,13 @@ PR-AUC is the primary metric because planted anomalies are rare. The Isolation F
 
 The model detected every planted LINK_FARM and DELETE_REPOST window, and most COORDINATED_CLUSTER and BURST_SPAM windows. The rules detected every planted window by construction.
 
-### 5.4 Dashboard
+### 5.5 Dashboard
 
-The Streamlit dashboard has four pages. Overview summarizes the snapshot, activity by hour block, and candidate composition. Candidates shows the review queue, method agreement, rule triggers, and contamination sensitivity. Benchmark reports the held-out metrics, per-pattern recall, and diagnostic figures; its results are fixed and do not change with sidebar filters. Methods & limits documents the pipeline, features, rules, model configuration, evaluation protocol, privacy boundaries, and prototype limitations.
+The Streamlit dashboard has five pages. Overview summarizes the snapshot, activity by hour block, and candidate composition. Candidates shows the review queue, method agreement, rule triggers, and contamination sensitivity. Benchmark reports the held-out metrics, per-pattern recall, cross-validation stability, the feature-ablation decision, and diagnostic figures; its results are fixed and do not change with sidebar filters. Explain shows permutation and split importance, hyperparameter sensitivity, local explanations, the anomaly score surface, isolation paths, and a shallow tree view. Methods & limits documents the pipeline, features, rules, model configuration, evaluation protocol, privacy boundaries, and prototype limitations.
 
 The dashboard displays aggregates only. It does not show DIDs, post text, or row-level candidate tables. Hour-block and severity filters affect the descriptive views; method-overlap and benchmark results remain global. This is a review aid, not an enforcement tool.
 
-### 5.5 What the benchmark establishes
+### 5.6 What the benchmark establishes
 
 The benchmark provides controlled evidence that the pipeline can recover known planted activity patterns under a time-ordered holdout. It does not establish real-world spam prevalence, human-verified accuracy, fairness, or that any candidate account is malicious. Non-injected rows are assumed normal, the planted patterns are stylized, and the test block covers only four five-minute windows from one short snapshot.
 
@@ -168,6 +176,8 @@ Removing a DID does not make an account/window row anonymous: timestamps and fea
 
 - **No human ground truth:** the benchmark uses planted synthetic anomalies and assumes non-injected rows are normal. Metrics measure recovery of known patterns, not real spam or human-verified accuracy.
 - **Small time-ordered test block:** the test block contains four five-minute windows and 34,696 rows from one short snapshot; estimates are sensitive to this sample.
+- **Few cross-validation folds:** the short snapshot supports only a few rolling-origin folds, so stability estimates are coarse rather than tight bounds.
+- **Short, spaced collection:** sampling sessions are short and separated by breaks, so bursts between sessions are missed and the data is not a continuous feed.
 - **Synthetic patterns are stylized:** injected bursts, link farms, delete/repost behavior, and coordinated clusters may not match real adversarial behavior.
 - **Potential gaps:** 168 reconnects occurred in historical collection runs without cursor resume. The old sample's completeness cannot be repaired retrospectively from the available files.
 - **Temporal and platform scope:** data is from one short Bluesky period; results may not generalize to other periods, platforms, languages, or communities.
