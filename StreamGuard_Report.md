@@ -180,6 +180,7 @@ Removing a DID does not make an account/window row anonymous: timestamps and fea
 - **Small time-ordered test block:** the test block contains four five-minute windows and 34,696 rows from one short snapshot; estimates are sensitive to this sample.
 - **Few cross-validation folds:** the short snapshot supports only a few rolling-origin folds, so stability estimates are coarse rather than tight bounds.
 - **Short, spaced collection:** sampling sessions are short and separated by breaks, so bursts between sessions are missed and the data is not a continuous feed.
+- **Extreme bulk imports:** an account can declare thousands of posts with the same timestamp. Those windows are real but extreme, so they are kept rather than smoothed and can dominate aggregate averages.
 - **Synthetic patterns are stylized:** injected bursts, link farms, delete/repost behavior, and coordinated clusters may not match real adversarial behavior.
 - **Potential gaps:** 168 reconnects occurred in historical collection runs without cursor resume. The old sample's completeness cannot be repaired retrospectively from the available files.
 - **Temporal and platform scope:** data is from one short Bluesky period; results may not generalize to other periods, platforms, languages, or communities.

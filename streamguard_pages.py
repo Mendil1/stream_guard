@@ -1383,6 +1383,12 @@ def render_methods(context: AppContext, selection: Selection) -> None:
                 "exported flags.",
             ],
             [
+                "Extreme bulk imports",
+                "An account can declare thousands of posts with the same "
+                "timestamp. Those windows are real but extreme, so they are "
+                "kept and can dominate aggregate averages.",
+            ],
+            [
                 "No account linkage in exports",
                 "Severity cannot be joined to model rows, so method overlap is "
                 "always all-severity.",
@@ -1682,7 +1688,9 @@ def render_explain(context: AppContext, selection: Selection) -> None:
                 caption=(
                     "Anomaly score over two features, with every other "
                     "feature held at its training median. Points are observed "
-                    "test windows; the dashed line is the deployed threshold."
+                    "test windows; the dashed line is the deployed threshold. "
+                    "Axes are clipped at the 99.9th percentile, so extreme "
+                    "bulk-import windows can fall outside the frame."
                 ),
                 alt="Two-dimensional anomaly score surface",
                 width="stretch",

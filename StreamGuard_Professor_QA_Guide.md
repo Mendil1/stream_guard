@@ -94,6 +94,7 @@ It shows aggregates only and does not show individual candidate rows or post tex
 - There are no human-verified labels; the benchmark uses planted synthetic anomalies and assumes non-injected rows are normal.
 - The test block is only four five-minute windows, so benchmark estimates are sensitive to this sample.
 - Only a few cross-validation folds are available, so stability estimates are coarse.
+- Bulk-import windows can contain thousands of posts with the same timestamp; they are real but extreme and can dominate averages.
 - Rule thresholds and model settings are exploratory.
 - The model does not analyze post meaning, account relationships, coordinated networks, or activity sequence.
 - Unusual activity is not proof of harmful intent.

@@ -38,6 +38,7 @@ SUBMISSION_FILES = (
     "run_demo.cmd",
     "run_sample.cmd",
     "run_collect.cmd",
+    "run_refresh.cmd",
     "assets/streamguard_logo.svg",
     "assets/streamguard_mark.svg",
     "plots/01_event_types.png",

@@ -127,6 +127,22 @@ To refresh all reports, features, detectors, and sensitivity results from the ex
 
 The launcher never starts live ingestion. Refreshing reprocesses the local staged dataset and may take longer; do it before the presentation, not while presenting. Stop the dashboard with Ctrl+C in its terminal.
 
+### Rebuild all prepared outputs
+
+```powershell
+.\run_refresh.cmd
+```
+
+This rebuilds the report, features, detectors, benchmark, ablation, cross-validation, explanations, and forest views from the existing staged events without starting the dashboard. `run_demo.cmd --refresh` runs the same steps and then launches the dashboard.
+
+### Extended collection
+
+```powershell
+.\run_collect.cmd 2700
+```
+
+One call runs a 45-minute collection session and resumes from the saved cursor. The extended sample used eight sessions spaced 2.5 hours apart (about 23.5 hours in total), so short bursts are observed across a wider time span while boundary events are not duplicated. The collector only appends; run `run_refresh.cmd` after the final session to rebuild every artifact.
+
 ### Synthetic sample demo
 
 The submission includes a small, entirely synthetic JSONL fixture for a reproducible pipeline smoke test. It contains no collected account or post data. On Windows, run:
@@ -274,6 +290,7 @@ make_submission.py          Privacy-safe submission archive
 run_demo.cmd                Windows demo launcher; no automatic ingestion
 run_sample.cmd              Synthetic-data pipeline and dashboard demo
 run_collect.cmd             Bounded collection session for extended sampling
+run_refresh.cmd             Rebuild all artifacts without launching the dashboard
 StreamGuard_Report.md       Current project report
 StreamGuard_Presentation.html Browser-based presentation slides
 StreamGuard_Code_and_Data_Walkthrough.md  Code walkthrough
