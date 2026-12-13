@@ -730,6 +730,49 @@ class ForestViewTests(unittest.TestCase):
         self.assertNotIn("did:plc:", json.dumps(paths))
 
 
+class ExplainContextTests(unittest.TestCase):
+    def test_load_context_reads_optional_explain_artifacts(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            reports = root / "reports"
+            reports.mkdir()
+            (reports / "evaluation_cv.json").write_text(
+                json.dumps({"folds": []}), encoding="utf-8"
+            )
+            (reports / "explain_global.json").write_text(
+                json.dumps({"config": {"feature_set": "base"}}), encoding="utf-8"
+            )
+            (reports / "forest_tree.json").write_text(
+                json.dumps({"paths": []}), encoding="utf-8"
+            )
+            (reports / "explain_local.csv").write_text(
+                "window_start,anomaly_score,is_flagged,label,pattern,"
+                "isolation_depth_mean,depth_percentile,isolating_feature,"
+                "top_deviating_feature,top_deviation_z\n"
+                "2026-10-28T19:15:00+00:00,0.12,True,1,BURST_SPAM,"
+                "2.0,0.99,links_count,posts_created,4.5\n",
+                encoding="utf-8",
+            )
+            context = streamguard_data.load_context(root)
+            self.assertTrue(context.has_cv)
+            self.assertTrue(context.has_explain)
+            self.assertTrue(context.has_forest)
+            self.assertEqual(len(context.explain_local), 1)
+            self.assertTrue(
+                pd.api.types.is_datetime64_any_dtype(
+                    context.explain_local["window_start"]
+                )
+            )
+
+    def test_load_context_without_explain_artifacts_stays_empty(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            context = streamguard_data.load_context(Path(temporary))
+            self.assertFalse(context.has_cv)
+            self.assertFalse(context.has_explain)
+            self.assertFalse(context.has_forest)
+            self.assertTrue(context.explain_local.empty)
+
+
 class ReportPrivacyTests(unittest.TestCase):
     def test_report_contains_aggregate_counts_only(self):
         private_id = "did:example:private-marker"

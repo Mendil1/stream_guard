@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """StreamGuard dashboard entry point.
 
-The app is a four-page Streamlit dashboard (Overview, Candidates, Benchmark,
-Methods) built on the cached data layer. Sidebar widgets hold the shared
-filters so the selection survives page changes.
+The app is a five-page Streamlit dashboard (Overview, Candidates, Benchmark,
+Explain, Methods & limits) built on the cached data layer. Sidebar widgets hold
+the shared filters so the selection survives page changes.
 """
 
 from __future__ import annotations
@@ -27,7 +27,8 @@ PAGE_ICONS = {
     "Overview": ":material/dashboard:",
     "Candidates": ":material/fact_check:",
     "Benchmark": ":material/science:",
-    "Methods": ":material/menu_book:",
+    "Explain": ":material/insights:",
+    "Methods & limits": ":material/menu_book:",
 }
 
 PAGE_COPY = {
@@ -46,7 +47,12 @@ PAGE_COPY = {
         "Held-out performance on a planted-anomaly test block, using a "
         "threshold selected on validation data before the test block was seen.",
     ),
-    "Methods": (
+    "Explain": (
+        "Why the model flags",
+        "Permutation importance, isolation paths, and forest views for the "
+        "benchmark model. Synthetic labels; no account identifiers.",
+    ),
+    "Methods & limits": (
         "How it works",
         "Collection, feature construction, detection, evaluation protocol, "
         "privacy boundaries, and the limits of a one-day prototype.",
@@ -270,15 +276,21 @@ candidates_page = st.Page(
     icon=PAGE_ICONS["Candidates"],
     url_path="candidates",
 )
+explain_page = st.Page(
+    _bind(pages.render_explain),
+    title="Explain",
+    icon=PAGE_ICONS["Explain"],
+    url_path="explain",
+)
 methods_page = st.Page(
     _bind(pages.render_methods),
-    title="Methods",
-    icon=PAGE_ICONS["Methods"],
+    title="Methods & limits",
+    icon=PAGE_ICONS["Methods & limits"],
     url_path="methods",
 )
 
 navigation = st.navigation(
-    [overview_page, candidates_page, benchmark_page, methods_page],
+    [overview_page, candidates_page, benchmark_page, explain_page, methods_page],
     position="sidebar",
     expanded=True,
 )
@@ -308,7 +320,16 @@ elif page_title == "Benchmark":
         ]
     else:
         pills = ["No benchmark report in this data directory"]
-elif page_title == "Methods":
+elif page_title == "Explain":
+    if context.has_explain or context.has_forest:
+        pills = [
+            f"{style.fmt_int(len(context.explain_local))} explained windows",
+            "Synthetic labels",
+            "No identifiers",
+        ]
+    else:
+        pills = ["No explainability reports in this data directory"]
+elif page_title == "Methods & limits":
     pills = ["Rules + Isolation Forest", "Aggregate outputs only"]
 
 ui.render_hero(

@@ -152,11 +152,44 @@ def load_model_scores(path: Path) -> pd.DataFrame:
     )
 
 
+@st.cache_data(show_spinner=False)
+def _read_explain_local(path_text: str, mtime: float) -> pd.DataFrame:
+    try:
+        frame = pd.read_csv(path_text)
+    except (OSError, pd.errors.ParserError, ValueError, UnicodeDecodeError) as exc:
+        raise DataError(f"Could not read {path_text}: {exc}") from exc
+    if "window_start" in frame.columns:
+        frame["window_start"] = pd.to_datetime(
+            frame["window_start"], utc=True, errors="coerce"
+        )
+        frame = frame.dropna(subset=["window_start"]).reset_index(drop=True)
+    for column in ("anomaly_score", "isolation_depth_mean", "top_deviation_z"):
+        if column in frame.columns:
+            frame[column] = pd.to_numeric(frame[column], errors="coerce")
+    return frame
+
+
 def load_evaluation(path: Path) -> dict:
     return _read_json(str(path), _mtime(path))
 
 
 def load_benchmark(path: Path) -> dict:
+    return _read_json(str(path), _mtime(path))
+
+
+def load_cv(path: Path) -> dict:
+    return _read_json(str(path), _mtime(path))
+
+
+def load_explain(path: Path) -> dict:
+    return _read_json(str(path), _mtime(path))
+
+
+def load_explain_local(path: Path) -> pd.DataFrame:
+    return _read_explain_local(str(path), _mtime(path))
+
+
+def load_forest(path: Path) -> dict:
     return _read_json(str(path), _mtime(path))
 
 
@@ -598,6 +631,22 @@ def load_context(data_dir: Path) -> AppContext:
     if paths["benchmark"].is_file():
         benchmark = load_benchmark(paths["benchmark"])
 
+    cv = {}
+    if paths["cv"].is_file():
+        cv = load_cv(paths["cv"])
+
+    explain = {}
+    if paths["explain_global"].is_file():
+        explain = load_explain(paths["explain_global"])
+
+    explain_local = pd.DataFrame()
+    if paths["explain_local"].is_file():
+        explain_local = load_explain_local(paths["explain_local"])
+
+    forest = {}
+    if paths["forest_tree"].is_file():
+        forest = load_forest(paths["forest_tree"])
+
     return AppContext(
         data_dir=Path(data_dir),
         features=features,
@@ -607,4 +656,8 @@ def load_context(data_dir: Path) -> AppContext:
         benchmark=benchmark,
         missing=tuple(missing),
         model_aligned=model_matches_features(features, model_scores),
+        cv=cv,
+        explain=explain,
+        explain_local=explain_local,
+        forest=forest,
     )

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pandas as pd
 import streamlit as st
 
 import streamguard_charts as charts
@@ -1344,3 +1345,362 @@ def render_methods(context: AppContext, selection: Selection) -> None:
         "[IsolationForest](https://scikit-learn.org/stable/modules/generated/"
         "sklearn.ensemble.IsolationForest.html)."
     )
+
+
+def render_explain(context: AppContext, selection: Selection) -> None:
+    """Explainability page: importance, isolation paths, and forest views."""
+    explain = context.explain
+    forest = context.forest
+    if not explain and not forest:
+        ui.render_empty_state(
+            "No explanations yet",
+            "The explainability reports are not present in this data "
+            "directory. Run the explanation and forest-view steps, then "
+            "reload this page.",
+            "python streamguard_explain.py",
+        )
+        return
+
+    config = _as_dict(explain.get("config"))
+    validation = _as_dict(explain.get("validation"))
+    global_block = _as_dict(explain.get("global"))
+    permutation = _as_dict(global_block.get("permutation_importance"))
+    importance = _as_list(permutation.get("features"))
+    splits = _as_list(global_block.get("split_importance"))
+    depths = _as_dict(global_block.get("isolation_depth"))
+    train_depth = _as_dict(depths.get("train"))
+    test_depth = _as_dict(depths.get("test"))
+    sweep = _as_list(explain.get("hyperparameters"))
+    local = context.explain_local
+    provenance = _as_list(forest.get("provenance"))
+    paths = _as_list(forest.get("paths"))
+    surface = _as_dict(forest.get("surface"))
+    tree = _as_dict(forest.get("tree"))
+
+    ui.render_callout(
+        "Explanations, not verdicts",
+        "Importance, paths, and local deviations describe how the model "
+        "recovered planted synthetic patterns. They are not human moderation "
+        "labels, and no explanation identifies the account behind a window.",
+        tone="info",
+    )
+
+    top = importance[0] if importance else {}
+    ui.render_section(
+        "Explainability at a glance",
+        "Validation-block diagnostics for the benchmark Isolation Forest.",
+        eyebrow="Summary",
+    )
+    ui.render_kpis(
+        [
+            {
+                "label": "Validation PR-AUC",
+                "value": style.fmt_float(validation.get("pr_auc"), 3),
+                "sub": "Threshold-free ranking",
+                "accent": style.PALETTE["both"],
+            },
+            {
+                "label": "Top shuffled feature",
+                "value": str(top.get("feature", "\u2014")).replace("_", " "),
+                "sub": (
+                    f"\u2212{style.fmt_float(top.get('mean_drop'), 3)} PR-AUC "
+                    "when permuted"
+                ),
+                "accent": style.PALETTE["model"],
+            },
+            {
+                "label": "Mean isolation depth",
+                "value": style.fmt_float(train_depth.get("mean"), 2),
+                "sub": f"Test block {style.fmt_float(test_depth.get('mean'), 2)}",
+                "accent": style.PALETTE["sky"],
+            },
+            {
+                "label": "Explained windows",
+                "value": style.fmt_int(len(local)),
+                "sub": "Unlinked from accounts",
+                "accent": style.PALETTE["rules"],
+            },
+        ]
+    )
+
+    ui.render_section(
+        "Global importance",
+        "Permutation importance asks how much validation PR-AUC falls when a "
+        "feature is shuffled. Split usage shows where the trees actually "
+        "branch, raw and depth-weighted.",
+        eyebrow="Global",
+    )
+    project_dir = Path(__file__).resolve().parent
+    importance_plot = _plot_path(
+        "plots/12_feature_importance.png", project_dir
+    )
+    if importance_plot is not None:
+        st.image(
+            str(importance_plot),
+            caption=(
+                "Left: validation PR-AUC drop when each feature is shuffled, "
+                "with one standard deviation across repeats. Right: share of "
+                "tree splits, raw and depth-weighted."
+            ),
+            alt="Feature importance and tree split shares",
+            width="stretch",
+        )
+    if importance:
+        ui.render_table(
+            ["Feature", "PR-AUC drop when shuffled", "Std"],
+            [
+                [
+                    row.get("feature"),
+                    style.fmt_float(row.get("mean_drop"), 4),
+                    style.fmt_float(row.get("std_drop"), 4),
+                ]
+                for row in importance
+            ],
+            numeric=(1, 2),
+            caption="Permutation importance on the validation block",
+        )
+    if splits:
+        with st.expander("Where the trees split", expanded=False):
+            ui.render_table(
+                ["Feature", "Split share", "Depth-weighted share", "Splits"],
+                [
+                    [
+                        row.get("feature"),
+                        style.fmt_float(row.get("share"), 3),
+                        style.fmt_float(row.get("depth_weighted_share"), 3),
+                        style.fmt_int(row.get("splits")),
+                    ]
+                    for row in splits
+                ],
+                numeric=(1, 2, 3),
+                caption="Share of all tree splits by feature",
+            )
+            st.caption(
+                "Deep splits count less: isolating a window near the root is "
+                "more consequential than a split near a leaf."
+            )
+
+    if sweep:
+        ui.render_section(
+            "Parameter sensitivity",
+            "A small grid around the deployed settings, scored once on the "
+            "validation block.",
+            eyebrow="Robustness",
+        )
+        sweep_plot = _plot_path(
+            "plots/16_hyperparameter_sensitivity.png", project_dir
+        )
+        if sweep_plot is not None:
+            st.image(
+                str(sweep_plot),
+                caption=(
+                    "Validation PR-AUC against tree count and sample cap; "
+                    "flagged rate against contamination. Dotted lines mark the "
+                    "deployed defaults."
+                ),
+                alt="Hyperparameter sensitivity charts",
+                width="stretch",
+            )
+        best = max(
+            sweep,
+            key=lambda row: float(row.get("pr_auc") or -1.0),
+        )
+        default_row = next(
+            (
+                row
+                for row in sweep
+                if row.get("parameter") == "n_estimators"
+                and int(row.get("value") or 0) == 200
+            ),
+            None,
+        )
+        if default_row and best.get("pr_auc") is not None:
+            gap = abs(
+                float(default_row.get("pr_auc", 0.0))
+                - float(best.get("pr_auc", 0.0))
+            )
+            st.caption(
+                f"The default 200-tree forest scores "
+                f"{style.fmt_float(default_row.get('pr_auc'), 3)}; the sweep "
+                f"peak is {style.fmt_float(best.get('pr_auc'), 3)} at "
+                f"{str(best.get('parameter')).replace('_', ' ')} = "
+                f"{best.get('value')} (gap {gap:.3f}). Defaults are kept so "
+                "the headline benchmark stays fixed."
+            )
+
+    ui.render_section(
+        "How a window is isolated",
+        "Each card follows one representative planted window through a single "
+        "tree, split by split, until it reaches a leaf.",
+        eyebrow="Local",
+    )
+    path_plot = _plot_path("plots/14_isolation_paths.png", project_dir)
+    if path_plot is not None:
+        st.image(
+            str(path_plot),
+            caption=(
+                "One highest-scoring window per planted pattern. A shallower "
+                "path means the window was isolated after fewer splits."
+            ),
+            alt="Isolation paths for one window per pattern",
+            width="stretch",
+        )
+    if paths:
+        ui.render_table(
+            ["Pattern", "Anomaly score", "Path depth", "Leaf node"],
+            [
+                [
+                    str(row.get("pattern", "")).replace("_", " ").title(),
+                    style.fmt_float(row.get("anomaly_score"), 3),
+                    style.fmt_int(row.get("path_depth")),
+                    style.fmt_int(row.get("leaf_id")),
+                ]
+                for row in paths
+            ],
+            numeric=(1, 2, 3),
+            caption="Representative isolation paths",
+        )
+
+    ui.render_section(
+        "Forest landscape",
+        "The score surface and a shallow tree make the model's shape visible "
+        "without opening a notebook.",
+        eyebrow="Geometry",
+    )
+    left, right = st.columns(2, gap="large")
+    surface_plot = _plot_path("plots/13_forest_surface.png", project_dir)
+    tree_plot = _plot_path("plots/17_tree_structure.png", project_dir)
+    with left:
+        if surface_plot is not None:
+            st.image(
+                str(surface_plot),
+                caption=(
+                    "Anomaly score over two features, with every other "
+                    "feature held at its training median. Points are observed "
+                    "test windows; the dashed line is the deployed threshold."
+                ),
+                alt="Two-dimensional anomaly score surface",
+                width="stretch",
+            )
+    with right:
+        if tree_plot is not None:
+            st.image(
+                str(tree_plot),
+                caption=(
+                    f"Tree {tree.get('tree_index', 0)} to depth "
+                    f"{tree.get('max_depth', 4)}. Boxes are splits; blue "
+                    "leaves are isolates."
+                ),
+                alt="Shallow isolation tree diagram",
+                width="stretch",
+            )
+    if surface:
+        ui.render_facts(
+            [
+                ("Surface axes", f"{surface.get('x_feature')} \u00d7 {surface.get('y_feature')}"),
+                ("Grid", f"{surface.get('grid_size')} \u00d7 {surface.get('grid_size')}"),
+                ("Threshold", style.fmt_float(surface.get("threshold"), 4)),
+                ("Other features", surface.get("other_features", "\u2014")),
+            ]
+        )
+
+    if provenance:
+        ui.render_section(
+            "Feature provenance",
+            "What each model input means and where it comes from.",
+            eyebrow="Data",
+        )
+        st.markdown(
+            "\n".join(
+                f"- **{row.get('feature')}** \u2014 {row.get('definition')} "
+                f"({row.get('window', '5 minutes')} window)"
+                for row in provenance
+            )
+        )
+        st.caption(
+            "Features are built from de-duplicated post create/delete "
+            "commits. Post text, links, and account identifiers are never "
+            "exported to the model table."
+        )
+
+    ui.render_section(
+        "Local explanations",
+        "The highest-scoring test windows, with the feature that deviated "
+        "most from the training median and the feature that isolated the row.",
+        eyebrow="Examples",
+    )
+    if local.empty:
+        ui.render_empty_state(
+            "No local explanations",
+            "The local explanation table is missing from this data directory.",
+            "python streamguard_explain.py",
+        )
+    else:
+        display = local.sort_values(
+            "anomaly_score", ascending=False
+        ).head(10)
+        ui.render_table(
+            [
+                "Window (UTC)",
+                "Score",
+                "Flagged",
+                "Label",
+                "Pattern",
+                "Depth",
+                "Depth pct",
+                "Isolating feature",
+                "Top deviation",
+            ],
+            [
+                [
+                    pd.Timestamp(row.window_start).strftime("%Y-%m-%d %H:%M"),
+                    style.fmt_float(row.anomaly_score, 3),
+                    "Yes" if bool(row.is_flagged) else "No",
+                    "Planted" if int(row.label) == 1 else "Assumed normal",
+                    str(row.pattern).replace("_", " ").title(),
+                    style.fmt_float(row.isolation_depth_mean, 2),
+                    style.fmt_float(row.depth_percentile, 3),
+                    str(row.isolating_feature).replace("_", " "),
+                    str(row.top_deviating_feature).replace("_", " "),
+                ]
+                for row in display.itertuples(index=False)
+            ],
+            numeric=(1, 5, 6),
+            caption="Top ten local explanations by anomaly score",
+        )
+        st.download_button(
+            "Download local explanations",
+            local.to_csv(index=False).encode("utf-8"),
+            file_name="streamguard_explain_local.csv",
+            mime="text/csv",
+            icon=":material/download:",
+            help=(
+                "Window-level scores and deviations only. No account "
+                "identifiers, post text, or URLs."
+            ),
+            key="sg_download_explain_local",
+        )
+        st.caption(
+            "Each row is a five-minute window unlinked from its account. "
+            "Labels come from the planted benchmark, not human review."
+        )
+
+    if config:
+        with st.expander("Explainability configuration", expanded=False):
+            ui.render_facts(
+                [
+                    ("Feature set", config.get("feature_set", "\u2014")),
+                    ("Contamination", config.get("contamination")),
+                    ("Anomaly fraction", config.get("anomaly_fraction")),
+                    ("Permutation repeats", config.get("permutation_repeats")),
+                    ("Random seed", config.get("seed")),
+                    ("Training rows", style.fmt_int(config.get("train_rows"))),
+                    ("Validation rows", style.fmt_int(config.get("validation_rows"))),
+                    ("Test rows", style.fmt_int(config.get("test_rows"))),
+                ]
+            )
+            st.caption(
+                "The benchmark model is fitted on the clean training blocks. "
+                "Explanations use the planted anomalies as labels."
+            )
+
