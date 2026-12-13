@@ -20,10 +20,22 @@ BASE_FEATURES = (
     "avg_text_length",
 )
 
-# The enriched set is introduced by the feature-enrichment phases. It starts as
-# the base set so the deployed model keeps its original behaviour until the
-# ablation promotes a richer set.
-ENRICHED_FEATURES = BASE_FEATURES
+# The enriched set adds text-shape, language, reply, and link-diversity
+# signals on top of the four activity counts. It is experimental until the
+# ablation in streamguard_ablation.py satisfies the promotion rule.
+ENRICHED_FEATURES = BASE_FEATURES + (
+    "lang_count",
+    "non_english_share",
+    "reply_share",
+    "hashtag_count",
+    "mention_count",
+    "text_length_max",
+    "text_length_std",
+    "duplicate_text_share",
+    "short_post_share",
+    "link_density",
+    "unique_link_hosts",
+)
 
 FEATURE_SETS = {
     "base": BASE_FEATURES,

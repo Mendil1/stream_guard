@@ -45,13 +45,29 @@ def main():
             FROM read_json_auto(
                 '{sql_path}',
                 format = 'newline_delimited',
-                union_by_name = true
+                columns = {{
+                    'event_kind': 'VARCHAR',
+                    'collection': 'VARCHAR',
+                    'operation': 'VARCHAR',
+                    'did': 'VARCHAR',
+                    'event_time': 'TIMESTAMPTZ',
+                    'rkey': 'VARCHAR',
+                    'cursor': 'BIGINT',
+                    'received_at': 'TIMESTAMPTZ',
+                    'link_count': 'BIGINT',
+                    'text_length': 'BIGINT',
+                    'record_text': 'VARCHAR',
+                    'language_tags': 'VARCHAR[]',
+                    'reply_parent': 'JSON',
+                    'links': 'VARCHAR[]'
+                }}
             )
             """
         )
 
         # Keep post create/delete events only.
         # No post text or account identifiers are exported to the feature files.
+        # Text is used transiently to count hashtags, mentions and duplicates.
         con.execute("""
             CREATE OR REPLACE TABLE account_activity_5min AS
             WITH post_events AS (
@@ -61,6 +77,10 @@ def main():
                     operation,
                     COALESCE(link_count, 0) AS link_count,
                     text_length,
+                    record_text,
+                    language_tags,
+                    reply_parent,
+                    links,
                     rkey,
                     cursor,
                     received_at,
@@ -81,7 +101,11 @@ def main():
                     event_time,
                     operation,
                     link_count,
-                    text_length
+                    text_length,
+                    record_text,
+                    language_tags,
+                    reply_parent,
+                    links
                 FROM post_events
                 WHERE rkey IS NULL
                    OR cursor IS NULL
@@ -96,40 +120,216 @@ def main():
                     ) AS window_start,
                     operation,
                     link_count,
-                    text_length
+                    text_length,
+                    record_text,
+                    language_tags,
+                    reply_parent,
+                    links
                 FROM deduplicated_post_events
-            )
-            SELECT
-                did,
-                window_start,
-                COUNT(*) FILTER (
-                    WHERE operation = 'create'
-                ) AS posts_created,
-                COUNT(*) FILTER (
-                    WHERE operation = 'delete'
-                ) AS delete_count,
-                COALESCE(
-                    SUM(link_count) FILTER (
-                        WHERE operation = 'create'
-                    ),
-                    0
-                ) AS links_count,
-                ROUND(
-                    AVG(text_length) FILTER (
-                        WHERE operation = 'create'
-                          AND text_length IS NOT NULL
-                    ),
-                    2
-                ) AS avg_text_length,
-                ROUND(
+            ),
+            counts AS (
+                SELECT
+                    did,
+                    window_start,
                     COUNT(*) FILTER (
                         WHERE operation = 'create'
-                    ) / 5.0,
-                    2
-                ) AS posts_per_minute
-            FROM bucketed
-            GROUP BY did, window_start
-            ORDER BY window_start, did
+                    ) AS posts_created,
+                    COUNT(*) FILTER (
+                        WHERE operation = 'delete'
+                    ) AS delete_count,
+                    COUNT(*) FILTER (
+                        WHERE operation = 'create'
+                          AND text_length IS NOT NULL
+                    ) AS posts_with_text,
+                    COALESCE(
+                        SUM(link_count) FILTER (
+                            WHERE operation = 'create'
+                        ),
+                        0
+                    ) AS links_count,
+                    ROUND(
+                        AVG(text_length) FILTER (
+                            WHERE operation = 'create'
+                              AND text_length IS NOT NULL
+                        ),
+                        2
+                    ) AS avg_text_length,
+                    ROUND(
+                        COUNT(*) FILTER (
+                            WHERE operation = 'create'
+                        ) / 5.0,
+                        2
+                    ) AS posts_per_minute,
+                    COALESCE(
+                        len(
+                            list_distinct(
+                                list_filter(
+                                    flatten(list(language_tags)),
+                                    tag -> tag IS NOT NULL AND tag <> ''
+                                )
+                            )
+                        ),
+                        0
+                    ) AS lang_count,
+                    ROUND(
+                        COUNT(*) FILTER (
+                            WHERE operation = 'create'
+                              AND len(language_tags) > 0
+                              AND NOT list_contains(language_tags, 'en')
+                        ) / NULLIF(
+                            COUNT(*) FILTER (
+                                WHERE operation = 'create'
+                                  AND len(language_tags) > 0
+                            ),
+                            0
+                        ),
+                        4
+                    ) AS non_english_share,
+                    ROUND(
+                        COUNT(*) FILTER (
+                            WHERE operation = 'create'
+                              AND reply_parent IS NOT NULL
+                        ) / NULLIF(
+                            COUNT(*) FILTER (
+                                WHERE operation = 'create'
+                            ),
+                            0
+                        ),
+                        4
+                    ) AS reply_share,
+                    COALESCE(
+                        SUM(
+                            len(
+                                regexp_extract_all(
+                                    COALESCE(record_text, ''),
+                                    '#[A-Za-z0-9_]+'
+                                )
+                            )
+                        ) FILTER (WHERE operation = 'create'),
+                        0
+                    ) AS hashtag_count,
+                    COALESCE(
+                        SUM(
+                            len(
+                                regexp_extract_all(
+                                    COALESCE(record_text, ''),
+                                    '@[A-Za-z0-9_.-]+'
+                                )
+                            )
+                        ) FILTER (WHERE operation = 'create'),
+                        0
+                    ) AS mention_count,
+                    COALESCE(
+                        MAX(text_length) FILTER (
+                            WHERE operation = 'create'
+                              AND text_length IS NOT NULL
+                        ),
+                        0
+                    ) AS text_length_max,
+                    ROUND(
+                        COALESCE(
+                            STDDEV_SAMP(text_length) FILTER (
+                                WHERE operation = 'create'
+                                  AND text_length IS NOT NULL
+                            ),
+                            0
+                        ),
+                        2
+                    ) AS text_length_std,
+                    ROUND(
+                        COUNT(*) FILTER (
+                            WHERE operation = 'create'
+                              AND text_length IS NOT NULL
+                              AND text_length < 50
+                        ) / NULLIF(
+                            COUNT(*) FILTER (
+                                WHERE operation = 'create'
+                                  AND text_length IS NOT NULL
+                            ),
+                            0
+                        ),
+                        4
+                    ) AS short_post_share
+                FROM bucketed
+                GROUP BY did, window_start
+            ),
+            text_copies AS (
+                SELECT
+                    did,
+                    window_start,
+                    record_text,
+                    COUNT(*) AS copies
+                FROM bucketed
+                WHERE operation = 'create'
+                  AND record_text IS NOT NULL
+                GROUP BY did, window_start, record_text
+            ),
+            duplicate_posts AS (
+                SELECT
+                    did,
+                    window_start,
+                    COALESCE(
+                        SUM(copies) FILTER (WHERE copies > 1),
+                        0
+                    ) AS duplicate_posts
+                FROM text_copies
+                GROUP BY did, window_start
+            ),
+            link_hosts AS (
+                SELECT
+                    did,
+                    window_start,
+                    COUNT(
+                        DISTINCT regexp_extract(
+                            uri, '^https?://([^/]+)', 1
+                        )
+                    ) AS unique_link_hosts
+                FROM bucketed, UNNEST(links) AS link_rows(uri)
+                WHERE operation = 'create'
+                  AND uri IS NOT NULL
+                  AND uri <> ''
+                GROUP BY did, window_start
+            )
+            SELECT
+                counts.did,
+                counts.window_start,
+                counts.posts_created,
+                counts.delete_count,
+                counts.links_count,
+                counts.avg_text_length,
+                counts.posts_per_minute,
+                counts.lang_count,
+                COALESCE(counts.non_english_share, 0) AS non_english_share,
+                COALESCE(counts.reply_share, 0) AS reply_share,
+                counts.hashtag_count,
+                counts.mention_count,
+                counts.text_length_max,
+                counts.text_length_std,
+                COALESCE(
+                    ROUND(
+                        COALESCE(duplicate_posts.duplicate_posts, 0)
+                        / NULLIF(counts.posts_with_text, 0),
+                        4
+                    ),
+                    0
+                ) AS duplicate_text_share,
+                COALESCE(counts.short_post_share, 0) AS short_post_share,
+                COALESCE(
+                    ROUND(
+                        counts.links_count / NULLIF(counts.posts_created, 0),
+                        4
+                    ),
+                    0
+                ) AS link_density,
+                COALESCE(link_hosts.unique_link_hosts, 0) AS unique_link_hosts
+            FROM counts
+            LEFT JOIN duplicate_posts
+                ON counts.did = duplicate_posts.did
+               AND counts.window_start = duplicate_posts.window_start
+            LEFT JOIN link_hosts
+                ON counts.did = link_hosts.did
+               AND counts.window_start = link_hosts.window_start
+            ORDER BY counts.window_start, counts.did
         """)
 
         con.execute(
@@ -163,7 +363,11 @@ def main():
                 delete_count,
                 links_count,
                 avg_text_length,
-                posts_per_minute
+                posts_per_minute,
+                lang_count,
+                reply_share,
+                link_density,
+                unique_link_hosts
             FROM account_activity_5min
             ORDER BY posts_created DESC
             LIMIT 10

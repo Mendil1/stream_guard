@@ -104,6 +104,83 @@ def split_three_way(features):
     return train, validation, test
 
 
+def enriched_pattern_values(pattern, posts, links, text, rng):
+    """Coherent enriched-feature values for one injected anomaly window.
+
+    The values follow each pattern's story (for example, a link farm has many
+    distinct link hosts and a high link density) instead of being independent
+    noise, so an enriched model is not rewarded for incoherent rows.
+    """
+    link_density = round(links / posts, 4) if posts else 0.0
+    if pattern == "BURST_SPAM":
+        values = {
+            "lang_count": int(rng.integers(1, 3)),
+            "non_english_share": round(float(rng.uniform(0.0, 0.2)), 4),
+            "reply_share": 0.0,
+            "hashtag_count": int(rng.integers(0, 4)),
+            "mention_count": int(rng.integers(0, 3)),
+            "text_length_max": round(text + float(rng.uniform(0, 30)), 2),
+            "text_length_std": round(float(rng.uniform(0, 12)), 2),
+            "duplicate_text_share": round(float(rng.uniform(0.3, 0.9)), 4),
+            "short_post_share": round(float(rng.uniform(0.5, 1.0)), 4),
+            "link_density": link_density,
+            "unique_link_hosts": (
+                int(min(links, rng.integers(1, 3))) if links else 0
+            ),
+        }
+    elif pattern == "LINK_FARM":
+        values = {
+            "lang_count": int(rng.integers(1, 4)),
+            "non_english_share": round(float(rng.uniform(0.0, 0.3)), 4),
+            "reply_share": round(float(rng.uniform(0.0, 0.05)), 4),
+            "hashtag_count": int(rng.integers(0, 3)),
+            "mention_count": int(rng.integers(0, 3)),
+            "text_length_max": round(text + float(rng.uniform(10, 50)), 2),
+            "text_length_std": round(float(rng.uniform(0, 15)), 2),
+            "duplicate_text_share": round(float(rng.uniform(0.05, 0.4)), 4),
+            "short_post_share": round(float(rng.uniform(0.1, 0.5)), 4),
+            "link_density": link_density,
+            "unique_link_hosts": (
+                int(min(links, rng.integers(2, 9))) if links else 0
+            ),
+        }
+    elif pattern == "DELETE_REPOST":
+        values = {
+            "lang_count": int(rng.integers(1, 3)),
+            "non_english_share": round(float(rng.uniform(0.0, 0.2)), 4),
+            "reply_share": round(float(rng.uniform(0.1, 0.4)), 4),
+            "hashtag_count": int(rng.integers(0, 3)),
+            "mention_count": int(rng.integers(0, 3)),
+            "text_length_max": round(text + float(rng.uniform(0, 25)), 2),
+            "text_length_std": round(float(rng.uniform(0, 12)), 2),
+            "duplicate_text_share": round(float(rng.uniform(0.4, 0.9)), 4),
+            "short_post_share": round(float(rng.uniform(0.2, 0.6)), 4),
+            "link_density": link_density,
+            "unique_link_hosts": (
+                int(min(links, rng.integers(0, 4))) if links else 0
+            ),
+        }
+    elif pattern == "COORDINATED_CLUSTER":
+        values = {
+            "lang_count": int(rng.integers(2, 5)),
+            "non_english_share": round(float(rng.uniform(0.2, 0.7)), 4),
+            "reply_share": round(float(rng.uniform(0.0, 0.05)), 4),
+            "hashtag_count": int(rng.integers(1, 5)),
+            "mention_count": int(rng.integers(1, 5)),
+            "text_length_max": round(text + float(rng.uniform(10, 60)), 2),
+            "text_length_std": round(float(rng.uniform(0, 15)), 2),
+            "duplicate_text_share": round(float(rng.uniform(0.0, 0.3)), 4),
+            "short_post_share": round(float(rng.uniform(0.0, 0.3)), 4),
+            "link_density": link_density,
+            "unique_link_hosts": (
+                int(min(links, rng.integers(2, 6))) if links else 0
+            ),
+        }
+    else:
+        raise ValueError(f"Unknown anomaly pattern: {pattern}")
+    return values
+
+
 def make_anomaly_row(pattern, window_start, index, rng):
     """Create one synthetic anomaly window for a named pattern."""
     if pattern == "BURST_SPAM":
@@ -137,6 +214,7 @@ def make_anomaly_row(pattern, window_start, index, rng):
         "links_count": links,
         "avg_text_length": round(text, 2),
         "posts_per_minute": round(posts / 5.0, 2),
+        **enriched_pattern_values(pattern, posts, links, text, rng),
         "label": 1,
         "pattern": pattern,
     }

@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 import make_submission
+import streamguard_ablation
 import streamguard_benchmark
 import streamguard_charts
 import streamguard_cv
@@ -212,6 +213,86 @@ class FeaturePipelineTests(unittest.TestCase):
                 pd.Timestamp(result.loc[0, "window_start"]),
                 pd.Timestamp("2026-01-01T12:00:00Z").tz_localize(None),
             )
+
+    def test_feature_builder_emits_coherent_enriched_columns(self):
+        events = [
+            {
+                "event_kind": "commit",
+                "did": "did:example:enriched",
+                "event_time": "2026-01-01T12:00:05+00:00",
+                "operation": "create",
+                "collection": "app.bsky.feed.post",
+                "rkey": "p1",
+                "cursor": 1,
+                "received_at": "2026-01-01T12:00:06+00:00",
+                "link_count": 1,
+                "text_length": 17,
+                "record_text": "#spam hello @alice",
+                "language_tags": ["en"],
+                "reply_parent": None,
+                "links": ["https://a.example/x"],
+            },
+            {
+                "event_kind": "commit",
+                "did": "did:example:enriched",
+                "event_time": "2026-01-01T12:01:05+00:00",
+                "operation": "create",
+                "collection": "app.bsky.feed.post",
+                "rkey": "p2",
+                "cursor": 2,
+                "received_at": "2026-01-01T12:01:06+00:00",
+                "link_count": 1,
+                "text_length": 17,
+                "record_text": "#spam hello @alice",
+                "language_tags": ["en", "de"],
+                "reply_parent": {"uri": "at://did:example:parent"},
+                "links": ["https://b.example/y"],
+            },
+            {
+                "event_kind": "commit",
+                "did": "did:example:enriched",
+                "event_time": "2026-01-01T12:02:05+00:00",
+                "operation": "create",
+                "collection": "app.bsky.feed.post",
+                "rkey": "p3",
+                "cursor": 3,
+                "received_at": "2026-01-01T12:02:06+00:00",
+                "link_count": 0,
+                "text_length": 5,
+                "record_text": "short",
+                "language_tags": ["es"],
+                "reply_parent": None,
+                "links": [],
+            },
+        ]
+        with tempfile.TemporaryDirectory() as temporary:
+            data_dir = Path(temporary)
+            staging_dir = data_dir / "staging"
+            staging_dir.mkdir()
+            (staging_dir / "events_normalized.jsonl").write_text(
+                "\n".join(json.dumps(event) for event in events) + "\n",
+                encoding="utf-8",
+            )
+            with patch("sys.argv", ["streamguard_features.py", "--data-dir", temporary]):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    streamguard_features.main()
+            row = pd.read_csv(
+                data_dir / "features" / "account_activity_5min.csv"
+            ).iloc[0]
+
+        self.assertEqual(int(row["lang_count"]), 3)
+        self.assertAlmostEqual(float(row["non_english_share"]), 0.3333, places=4)
+        self.assertAlmostEqual(float(row["reply_share"]), 0.3333, places=4)
+        self.assertEqual(int(row["hashtag_count"]), 2)
+        self.assertEqual(int(row["mention_count"]), 2)
+        self.assertEqual(float(row["text_length_max"]), 17.0)
+        self.assertAlmostEqual(float(row["text_length_std"]), 6.93, places=2)
+        self.assertAlmostEqual(
+            float(row["duplicate_text_share"]), 0.6667, places=4
+        )
+        self.assertAlmostEqual(float(row["short_post_share"]), 1.0, places=4)
+        self.assertAlmostEqual(float(row["link_density"]), 0.6667, places=4)
+        self.assertEqual(int(row["unique_link_hosts"]), 2)
 
     def test_feature_builder_fails_on_malformed_jsonl(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -728,6 +809,116 @@ class ForestViewTests(unittest.TestCase):
                 self.assertTrue(output.is_file())
                 self.assertGreater(output.stat().st_size, 0)
         self.assertNotIn("did:plc:", json.dumps(paths))
+
+
+class EnrichmentTests(unittest.TestCase):
+    def test_enriched_pattern_values_are_coherent(self):
+        enriched = set(streamguard_model.ENRICHED_FEATURES) - set(
+            streamguard_model.BASE_FEATURES
+        )
+        rng = np.random.default_rng(0)
+        share_keys = (
+            "non_english_share",
+            "reply_share",
+            "duplicate_text_share",
+            "short_post_share",
+        )
+        for pattern in streamguard_benchmark.PATTERNS:
+            values = streamguard_benchmark.enriched_pattern_values(
+                pattern, 10, 6, 80.0, rng
+            )
+            self.assertEqual(set(values), enriched)
+            self.assertAlmostEqual(values["link_density"], 0.6, places=4)
+            self.assertLessEqual(values["unique_link_hosts"], 6)
+            self.assertGreaterEqual(values["unique_link_hosts"], 0)
+            self.assertGreaterEqual(values["text_length_max"], 80.0)
+            for key in share_keys:
+                self.assertGreaterEqual(values[key], 0.0, key)
+                self.assertLessEqual(values[key], 1.0, key)
+
+    def test_anomaly_row_includes_every_enriched_feature(self):
+        row = streamguard_benchmark.make_anomaly_row(
+            "LINK_FARM",
+            pd.Timestamp("2026-01-01T12:00:00Z"),
+            0,
+            np.random.default_rng(0),
+        )
+        for feature in streamguard_model.ENRICHED_FEATURES:
+            self.assertIn(feature, row)
+            self.assertIsNotNone(row[feature])
+        self.assertAlmostEqual(
+            row["link_density"],
+            round(row["links_count"] / row["posts_created"], 4),
+            places=4,
+        )
+
+
+class AblationDecisionTests(unittest.TestCase):
+    @staticmethod
+    def _validation(pr_auc, ci):
+        return {"pr_auc": pr_auc, "pr_auc_95ci": ci}
+
+    @staticmethod
+    def _recalls(value=0.8):
+        return {
+            pattern: {"recall": value}
+            for pattern in streamguard_benchmark.PATTERNS
+        }
+
+    def test_promotes_when_every_condition_holds(self):
+        decision = streamguard_ablation.decide_promotion(
+            self._validation(0.70, [0.62, 0.70]),
+            self._validation(0.75, [0.71, 0.80]),
+            self._recalls(0.8),
+            self._recalls(0.8),
+        )
+        self.assertTrue(decision["promote_enriched"])
+        self.assertAlmostEqual(decision["delta_pr_auc"], 0.05)
+        self.assertTrue(decision["ci_separated"])
+
+    def test_keeps_base_when_intervals_overlap(self):
+        decision = streamguard_ablation.decide_promotion(
+            self._validation(0.70, [0.62, 0.74]),
+            self._validation(0.75, [0.71, 0.80]),
+            self._recalls(0.8),
+            self._recalls(0.8),
+        )
+        self.assertFalse(decision["promote_enriched"])
+        self.assertFalse(decision["ci_separated"])
+
+    def test_keeps_base_when_pattern_recall_drops(self):
+        enriched = self._recalls(0.8)
+        enriched["LINK_FARM"] = {"recall": 0.7}
+        decision = streamguard_ablation.decide_promotion(
+            self._validation(0.70, [0.62, 0.70]),
+            self._validation(0.75, [0.71, 0.80]),
+            self._recalls(0.8),
+            enriched,
+        )
+        self.assertFalse(decision["promote_enriched"])
+        self.assertAlmostEqual(decision["max_pattern_recall_drop"], 0.1)
+
+    def test_keeps_base_when_improvement_is_small(self):
+        decision = streamguard_ablation.decide_promotion(
+            self._validation(0.70, [0.62, 0.70]),
+            self._validation(0.705, [0.67, 0.75]),
+            self._recalls(0.8),
+            self._recalls(0.8),
+        )
+        self.assertFalse(decision["promote_enriched"])
+        self.assertFalse(decision["improvement_met"])
+
+    def test_missing_pattern_recall_is_ignored(self):
+        enriched = self._recalls(0.8)
+        enriched["BURST_SPAM"] = {"recall": None}
+        decision = streamguard_ablation.decide_promotion(
+            self._validation(0.70, [0.62, 0.70]),
+            self._validation(0.75, [0.71, 0.80]),
+            self._recalls(0.8),
+            enriched,
+        )
+        self.assertTrue(decision["promote_enriched"])
+        self.assertNotIn("BURST_SPAM", decision["pattern_recall_drops"])
 
 
 class ExplainContextTests(unittest.TestCase):
