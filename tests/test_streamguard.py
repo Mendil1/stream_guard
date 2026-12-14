@@ -549,6 +549,34 @@ class CrossValidationTests(unittest.TestCase):
             self.assertGreater(output.stat().st_size, 0)
 
 
+class SplitGuardTests(unittest.TestCase):
+    @staticmethod
+    def _blocks(counts):
+        start = pd.Timestamp("2026-12-13 08:00", tz="UTC")
+        rows = []
+        for offset, size in enumerate(counts):
+            for index in range(size):
+                rows.append(
+                    {
+                        "window_start": start
+                        + pd.Timedelta(hours=offset, minutes=5 * (index % 12))
+                    }
+                )
+        return pd.DataFrame(rows)
+
+    def test_partial_final_block_cannot_become_test(self):
+        features = self._blocks([100, 100, 100, 5])
+        train, validation, test = streamguard_benchmark.split_three_way(features)
+        self.assertEqual(validation["window_start"].dt.hour.unique().tolist(), [9])
+        self.assertEqual(test["window_start"].dt.hour.unique().tolist(), [10])
+        self.assertTrue((train["window_start"].dt.hour == 8).all())
+
+    def test_split_rejects_too_few_usable_blocks(self):
+        features = self._blocks([2, 2, 2, 2])
+        with self.assertRaises(ValueError):
+            streamguard_benchmark.split_three_way(features)
+
+
 def _tiny_features(rows_per_block=80, blocks=4):
     """Small four-block feature table shared by the explain/forest tests."""
     start = pd.Timestamp("2026-10-28 10:00", tz="UTC")
@@ -1040,6 +1068,18 @@ class DataLayerTests(unittest.TestCase):
         self.assertEqual([block.hour for block in blocks], [10, 14, 18])
         self.assertEqual(streamguard_data.block_label(blocks[1]), "14:00")
         self.assertEqual(streamguard_data.hour_blocks(pd.DataFrame()), [])
+
+    def test_block_labels_are_unique_across_days(self):
+        blocks = [
+            pd.Timestamp("2026-10-28T15:00:00Z"),
+            pd.Timestamp("2026-12-13T15:00:00Z"),
+            pd.Timestamp("2026-12-14T09:00:00Z"),
+        ]
+        labels = streamguard_data.block_labels(blocks)
+        self.assertEqual(labels, ["28 Oct 15:00", "13 Dec 15:00", "14 Dec 09:00"])
+        self.assertEqual(len(set(labels)), len(labels))
+        self.assertEqual(streamguard_data.block_labels(blocks[:1]), ["15:00"])
+        self.assertEqual(streamguard_data.block_labels([]), [])
 
     def test_filter_by_blocks_keeps_only_selected_hours(self):
         frame = self._frame()

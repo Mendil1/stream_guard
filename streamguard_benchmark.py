@@ -722,9 +722,13 @@ def main():
             "test_start": test["window_start"].min().isoformat(),
             "test_end": test["window_start"].max().isoformat(),
             "note": (
-                "The historical feature table contains only five one-hour blocks of "
-                "five-minute windows. Training is clean; validation and test each "
-                "receive planted anomalies for threshold selection and final evaluation."
+                f"The historical feature table spans "
+                f"{features['window_start'].min():%Y-%m-%d %H:%M} to "
+                f"{features['window_start'].max():%Y-%m-%d %H:%M} UTC across "
+                f"{int(features['window_start'].dt.floor('1h').nunique())} "
+                "one-hour blocks of five-minute windows. Training is clean; "
+                "validation and test each receive planted anomalies for "
+                "threshold selection and final evaluation."
             ),
         },
         "anomaly_patterns": list(PATTERNS),

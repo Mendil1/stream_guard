@@ -1,0 +1,1112 @@
+\documentclass[12pt,a4paper,oneside]{report}
+
+% ---------- Preamble ----------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.6cm,bottom=2.6cm,headheight=15pt}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{longtable}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usepackage{pdflscape}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc,backgrounds}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{natbib}
+\usepackage[colorlinks=true,linkcolor=deepblue,citecolor=deepblue,urlcolor=deepblue,pdfauthor={MENDIL Mohamed Ali and collaborators},pdftitle={StreamGuard: Exploratory Anomaly Detection in Bluesky Post Activity}]{hyperref}
+
+\definecolor{deepblue}{HTML}{1D4ED8}
+\definecolor{midblue}{HTML}{2563EB}
+\definecolor{skyblue}{HTML}{0EA5E9}
+\definecolor{tealgreen}{HTML}{059669}
+\definecolor{amber}{HTML}{D97706}
+\definecolor{slate}{HTML}{475569}
+\definecolor{lightgrey}{HTML}{F1F5F9}
+\definecolor{ink}{HTML}{0F172A}
+
+\captionsetup{font=small,labelfont={bf,color=deepblue},margin=10pt}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.12}
+\numberwithin{equation}{chapter}
+\numberwithin{figure}{chapter}
+\numberwithin{table}{chapter}
+\numberwithin{algorithm}{chapter}
+
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries\color{deepblue}}
+  {\chaptertitlename\ \thechapter}{20pt}{\Huge}
+\titlespacing*{\chapter}{0pt}{-18pt}{18pt}
+\titleformat{\section}{\normalfont\Large\bfseries\color{ink}}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries\color{ink}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalfont\normalsize\bfseries\color{slate}}{\thesubsubsection}{1em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{slate}StreamGuard --- Exploratory Anomaly Detection}
+\fancyhead[R]{\small\color{slate}Université de Monastir --- ISIMM}
+\fancyfoot[C]{\small\color{slate}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\newcommand{\f}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\module}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\candidate}{\emph{candidate}}
+\renewcommand{\contentsname}{Table of Contents}
+\renewcommand{\listfigurename}{List of Figures}
+\renewcommand{\listtablename}{List of Tables}
+\renewcommand{\bibname}{References}
+\renewcommand{\chaptername}{Chapter}
+\renewcommand{\figurename}{Figure}
+\renewcommand{\tablename}{Table}
+\providecommand{\algorithmname}{Algorithm}
+
+\begin{document}
+
+% ---------- Cover page ----------
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{center}
+  {\color{deepblue}\rule{\textwidth}{1.6pt}}\\[8pt]
+  {\large\bfseries République Tunisienne}\\[3pt]
+  {\large\bfseries Université de Monastir}\\[3pt]
+  {\Large\bfseries Institut Supérieur d'Informatique et de Mathématiques de Monastir}\\[3pt]
+  {\large\textbf{ISIMM}}\\[4pt]
+  {\color{deepblue}\rule{0.62\textwidth}{1.1pt}}\\[18pt]
+
+  {\large Projet de traitement de données}\\[10pt]
+  {\color{slate}\rule{0.42\textwidth}{0.7pt}}\\[16pt]
+
+  {\Huge\bfseries\color{deepblue} StreamGuard}\\[10pt]
+  {\LARGE Exploratory Anomaly Detection\\ in Bluesky Post Activity}\\[18pt]
+  {\large\itshape Détection exploratoire d'anomalies dans l'activité de publication sur Bluesky}\\[22pt]
+
+  {\color{deepblue}\rule{\textwidth}{1.6pt}}\\[20pt]
+
+  \begin{tabular}{p{0.38\textwidth}p{0.52\textwidth}}
+    \textbf{Présenté par :} &
+    MENDIL Mohamed Ali\\[2pt]
+    & KLAI Arij\\[2pt]
+    & JAZIRI Ines\\[10pt]
+    \textbf{Encadrant :} &
+    Dr. GZARA Mariem\\[22pt]
+  \end{tabular}
+
+  \vfill
+  {\large\bfseries Année universitaire : 2026--2027}\\[8pt]
+  {\large Décembre 2026}
+\end{center}
+\end{titlepage}
+
+% ---------- Preliminary pages ----------
+\pagenumbering{roman}
+
+\chapter*{Dédicaces}
+\addcontentsline{toc}{chapter}{Dédicaces}
+À notre famille, pour leur soutien constant,\\[4pt]
+et à toutes les personnes qui croient en la valeur d'un travail rigoureux, patient et honnête.
+
+\chapter*{Remerciements}
+\addcontentsline{toc}{chapter}{Remerciements}
+Nous remercions notre encadrant pour son accompagnement, ses conseils méthodologiques et la confiance accordée tout au long de ce projet. Nous remercions également l'Institut Supérieur d'Informatique et de Mathématiques de Monastir (ISIMM) et l'Université de Monastir pour l'environnement académique qui a rendu ce travail possible. Nous remercions enfin les enseignants et camarades dont les remarques ont contribué à améliorer la clarté et la rigueur de ce rapport.
+
+\chapter*{Résumé}
+\addcontentsline{toc}{chapter}{Résumé}
+Ce rapport présente StreamGuard, un prototype académique d'exploration et de détection d'anomalies dans l'activité publique de publication sur Bluesky. Le système collecte des événements Jetstream, les normalise, les agrège par compte et par fenêtre temporelle de cinq minutes, puis signale les fenêtres inhabituelles à l'aide de règles transparentes et d'un modèle Isolation Forest. L'objectif n'est pas de déterminer si un compte est un bot ou un spammeur, mais de produire des \emph{candidats} à une revue humaine ultérieure.
+
+Le corpus final contient 2\,139\,064 événements normalisés et 469\,482 fenêtres compte-temps couvrant 227\,428 comptes, 70 fenêtres de cinq minutes et 14 blocs horaires UTC entre le 28 octobre et le 14 décembre 2026. Deux méthodes sont comparées sur le corpus complet : 4\,370 fenêtres candidates sont signalées par les règles et 9\,385 par l'Isolation Forest au seuil de contamination de 2\,\%. Comme le corpus réel ne possède pas d'étiquettes humaines vérifiées, une évaluation contrôlée est réalisée à l'aide d'anomalies synthétiques injectées dans un protocole temporel strict. Sur le bloc de test, l'Isolation Forest obtient un PR-AUC de 0{,}7248, une précision de 0{,}759, un rappel de 0{,}8921 et un score F1 de 0{,}8202 au seuil sélectionné sur la validation. Une ablation pré-enregistrée entre quatre caractéristiques de base et quinze caractéristiques enrichies montre que l'ensemble enrichi améliore le PR-AUC de validation, mais dégrade le rappel de deux motifs synthétiques ; la règle de promotion n'est donc pas satisfaite et le modèle de base reste déployé. Le rapport expose aussi la validation croisée temporelle, les explications globales et locales, et les limites éthiques et statistiques essentielles.
+
+\paragraph{Mots-clés :} détection d'anomalies ; Bluesky ; AT Protocol ; Jetstream ; Isolation Forest ; évaluation temporelle ; analyse exploratoire de données ; explicabilité ; confidentialité.
+
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+This report presents StreamGuard, an academic prototype for exploratory anomaly detection in public Bluesky post activity. The system collects Jetstream events, normalises them, aggregates them by account and aligned five-minute UTC window, and flags unusual windows with transparent rules and an Isolation Forest. The goal is not to decide whether an account is a bot or a spammer, but to prioritise \emph{candidates} for subsequent human review.
+
+The final corpus contains 2,139,064 normalised events and 469,482 account-window rows covering 227,428 accounts, 70 five-minute windows, and 14 UTC hour blocks between 28 October and 14 December 2026. On the full corpus, the rules flag 4,370 candidate windows and the Isolation Forest flags 9,385 windows at a 2\% contamination setting. Because the real corpus has no human-verified labels, controlled detection performance is measured with synthetic anomalies planted under a strict time-ordered protocol. On the test block, the Isolation Forest reaches PR-AUC 0.7248, precision 0.759, recall 0.8921, and F1 0.8202 at the validation-selected threshold. A pre-registered ablation between four base features and fifteen enriched features shows that the enriched set improves validation PR-AUC but reduces recall on two synthetic patterns; the promotion rule is therefore not met and the base model remains deployed. The report also presents time-ordered cross-validation, global and local explanations, forest visualisations, and the essential statistical and ethical limitations.
+
+\paragraph{Keywords:} anomaly detection; Bluesky; AT Protocol; Jetstream; Isolation Forest; time-ordered evaluation; exploratory data analysis; explainability; privacy.
+
+\tableofcontents
+\listoffigures
+\listoftables
+
+\chapter*{Abbreviations and Notation}
+\addcontentsline{toc}{chapter}{Abbreviations and Notation}
+\begin{longtable}{p{0.22\textwidth}p{0.70\textwidth}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Symbol} & \textbf{Meaning}\\
+\midrule
+\endhead
+AT Protocol & Authenticated Transfer Protocol, the protocol underlying Bluesky.\\
+AUC & Area under a curve (ROC or precision--recall, as specified).\\
+CI & Confidence interval, here a bootstrap percentile interval.\\
+CV & Cross-validation.\\
+DID & Decentralised identifier of a Bluesky account.\\
+F1 & Harmonic mean of precision and recall.\\
+IF & Isolation Forest.\\
+JSONL & JSON Lines, one JSON object per line.\\
+MAD & Median absolute deviation.\\
+PR-AUC & Area under the precision--recall curve as computed by average precision.\\
+ROC-AUC & Area under the receiver operating characteristic curve.\\
+UTC & Coordinated Universal Time.\\
+$w_{a,t}$ & Account $a$ in aligned five-minute window $t$.\\
+$\mathbf{x}$ & Numeric feature vector describing one account-window.\\
+$s(\mathbf{x})$ & Isolation Forest anomaly score; larger means easier to isolate.\\
+$h(\mathbf{x})$ & Path length of $\mathbf{x}$ in one isolation tree.\\
+$c(n)$ & Normalising constant for path length with sample size $n$.\\
+\bottomrule
+\end{longtable}
+\clearpage
+
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% ---------- Chapter 1 ----------
+\chapter{Introduction}
+\label{chap:introduction}
+
+\section{Context and problem statement}
+\label{sec:introduction-context}
+Social platforms produce public event streams at a scale that cannot be inspected manually. Within that stream, a small fraction of activity may be unusually intense, repetitive, link-heavy, deletion-heavy, or otherwise worthy of a closer look. The methodological problem is therefore not simply to ``classify spam'', but to transform a high-volume public feed into account-level summaries that make unusual behaviour visible, comparable, and reviewable.
+
+StreamGuard addresses this problem on Bluesky, a decentralised social network built on the AT Protocol. Its public Jetstream service exposes repository events as a WebSocket stream \citep{bskyJetstream,atprotoOverview}. The prototype collects post commit events, normalises them locally, aggregates them into account/five-minute-window features, and applies two complementary candidate generators: interpretable threshold rules and an Isolation Forest \citep{liu2008isolation}. A local Streamlit dashboard presents aggregate views and a limited number of identifier-free scored-window views for inspection.
+
+The scientific caution is central: an unusual window is not proof of automation, spam, coordination, or malicious intent. A newsroom, a community account during a live event, a legitimate bulk import, or an automated accessibility service can all produce atypical statistics. StreamGuard therefore uses the vocabulary of \emph{candidates for review} throughout this report.
+
+\section{Research questions and objectives}
+\label{sec:introduction-objectives}
+The project was designed around four questions:
+
+\begin{enumerate}[leftmargin=2.2em]
+  \item Can public Bluesky post events be transformed into a reproducible account-window dataset suitable for exploratory anomaly detection?
+  \item Can simple transparent rules and an Isolation Forest be compared without pretending that unlabeled agreement is accuracy?
+  \item Can a time-ordered synthetic benchmark, rolling-origin cross-validation, and a pre-registered feature ablation provide controlled evidence about recovery of known activity patterns?
+  \item Can the resulting forest be explained sufficiently for a human reviewer to understand why a window looks unusual, without exporting account identifiers or post text?
+\end{enumerate}
+
+The corresponding objectives were to build an end-to-end pipeline (collection, quality reporting, feature engineering, detection, evaluation, visualisation), to evaluate it with a strict temporal protocol, to test whether richer features deserve promotion under a rule fixed in advance, and to document limitations rather than conceal them.
+
+\section{Contributions}
+\label{sec:introduction-contributions}
+The main contributions of the work are methodological and engineering contributions:
+
+\begin{itemize}[leftmargin=2.2em]
+  \item a reproducible ingestion and normalisation pipeline for Jetstream post commits, with cursor checkpointing after raw and normalised writes;
+  \item a DuckDB feature builder producing base and enriched account-window features, with replay deduplication and explicit malformed-input failure;
+  \item a privacy-aware design in which detector exports omit account identifiers and post text, while the local feature layer remains explicitly sensitive;
+  \item a time-ordered planted-anomaly benchmark with whole-hour-block separation, a partial-block guard, validation-only threshold selection, bootstrap intervals, cross-validation, and a pre-registered ablation rule;
+  \item global and local explanations and forest visualisations (score surface, isolation paths, shallow tree) that describe model behaviour without causal claims;
+  \item a five-page dashboard for exploring candidates, benchmark results, explanations, methods, and limits.
+\end{itemize}
+
+\section{Report organisation}
+\label{sec:introduction-organisation}
+Chapter~\ref{chap:background} situates the work in anomaly detection, Bluesky/AT Protocol, and evaluation methodology. Chapter~\ref{chap:data} describes collection, normalisation, quality control, and the final corpus. Chapter~\ref{chap:features} defines the unit of analysis and all features. Chapter~\ref{chap:methodology} presents the detectors, benchmark, cross-validation, ablation rule, and explainability methods. Chapter~\ref{chap:implementation} describes the software platform and dashboard. Chapter~\ref{chap:results} reports and interprets the results. Chapter~\ref{chap:limits} discusses limitations, ethics, privacy, and reliability. Chapter~\ref{chap:conclusion} concludes and outlines future work.
+
+% ---------- Chapter 2 ----------
+\chapter{Background and Related Work}
+\label{chap:background}
+
+\section{Anomaly detection in social networks}
+\label{sec:background-anomaly}
+Anomaly detection concerns observations that deviate from expected patterns strongly enough to merit inspection \citep{chandola2009anomaly}. In social networks, the object of interest may be an account, a post, a burst, a community, or a coordinated campaign. StreamGuard deliberately chooses the account-window as its unit: it is fine-grained enough to localise unusual activity in time, but aggregate enough to avoid exposing individual posts in detector outputs.
+
+The literature distinguishes point anomalies, contextual anomalies, and collective anomalies \citep{chandola2009anomaly}. A single five-minute window with an extreme post count is a contextual point anomaly relative to account activity in that period. A coordinated cluster is collective in spirit, but the present prototype only models shared calendar windows; it does not construct an account-interaction graph. Graph-based anomaly methods, reviewed by \citet{akoglu2015survey}, would be a natural extension if coordination were to be studied as a relational phenomenon rather than as synchronised volume.
+
+Three practical constraints recur in this domain. First, ground truth is expensive and contested: ``spam'', ``bot'', ``automation'', and ``unusual but legitimate'' are not interchangeable. Second, class imbalance makes ordinary accuracy misleading. Third, unsupervised scores are rankings, not calibrated probabilities of maliciousness. These constraints motivate the transparent-rule comparison, temporal holdout, PR-AUC emphasis, and careful language used in StreamGuard.
+
+\section{Bluesky, the AT Protocol, and Jetstream}
+\label{sec:background-bluesky}
+Bluesky is built on the AT Protocol, which organises public data into repositories, records, collections, and identifiers \citep{atprotoOverview,atprotoRepos}. Jetstream is a service that exposes a filtered, JSON-over-WebSocket stream of repository events \citep{bskyJetstream}. For this project, the relevant events are commit events in the \texttt{app.bsky.feed.post} collection, including post creations and deletions.
+
+Jetstream provides sequence cursors suitable for resumption after disconnects. The collector checkpoints the latest cursor only after writing both the raw envelope and the normalised record, reducing the risk of acknowledging an event that was not persisted. The current collector requests commit-kind post events only. The historical October subset of the final corpus was collected with an older filter and therefore also contains account and identity events; the feature builder excludes them.
+
+Jetstream exposes language tags on records but no reliable geographic location field for this use case. StreamGuard therefore makes no geographic claims and uses language tags only as aggregate text-shape features in the enriched ablation set.
+
+\section{Detection paradigms}
+\label{sec:background-methods}
+
+\subsection{Transparent rules}
+Rule-based detectors encode domain hypotheses directly: too many posts, too many links, or too many deletions in a short window. Their strength is auditability. A reviewer can see exactly which threshold fired. Their weakness is rigidity: thresholds are provisional unless calibrated against trusted labels, and interacting effects are invisible. In StreamGuard, rules are a baseline and an interpretability reference, not a moderation policy.
+
+\subsection{Robust univariate scaling}
+A robust z-score baseline converts each feature to a median/MAD scale and aggregates the maximum absolute deviation. It is simple and often effective when distributions are heavy-tailed but not dominated by extreme bulk imports. The extended StreamGuard corpus exposes its fragility: December windows include legitimate bulk-import-like extremes that inflate the training scale, after which planted anomalies no longer stand out. This failure is analysed in Chapter~\ref{chap:results} rather than hidden.
+
+\subsection{Isolation Forest}
+Isolation Forest detects anomalies by isolation rather than by profiling normality \citep{liu2008isolation}. Random feature choices and random split thresholds recursively partition a subsample. Points requiring few splits are easier to isolate and receive higher anomaly scores. The method is attractive here because the feature space is small, numeric, tabular, and unlabeled; 200 trees with a fixed seed provide stable rankings at modest computational cost. Random-forest ideas more generally use ensembles of randomised trees for prediction and structure discovery \citep{breiman2001random}, but Isolation Forest specifically targets path length rather than class votes.
+
+Modern deep anomaly detectors can be powerful \citep{pang2021deep}, but they would not solve the central difficulties of this project: absent human labels, short time-ordered test blocks, privacy constraints, and the need for reviewer-legible explanations. The chosen methods are intentionally proportionate to the data and evaluation design.
+
+\section{Evaluation under rare anomalies}
+\label{sec:background-evaluation}
+When anomalies represent roughly 1\% of a benchmark block, accuracy is uninformative: predicting ``normal'' everywhere appears excellent while detecting nothing. Precision--recall analysis is more informative because it focuses on the positive class and on the cost of false alarms in a limited review budget \citep{davis2006relationship,saito2015precision}. StreamGuard therefore treats PR-AUC (computed as average precision) as the primary ranking metric, reports ROC-AUC only secondarily, and adds precision at fixed review budgets ($P@100$, $P@200$).
+
+Temporal evaluation is equally important. Random splits would leak neighbouring windows and future behaviour into training. StreamGuard instead splits by whole UTC hour blocks: earlier blocks train, the penultimate usable block selects the threshold, and the final usable block is scored. Rolling-origin cross-validation extends the same logic across multiple folds \citep{james2021statistical,hastie2009elements}.
+
+\section{Explainability for anomaly detection}
+\label{sec:background-xai}
+An anomaly score alone is insufficient for human review. The reviewer needs to know which features drive the ranking, whether the explanation is global or local, and how a representative window is isolated by the trees. StreamGuard combines permutation importance, split frequency, isolation depth, robust-z deviations, a two-dimensional score surface, representative isolation paths, and a depth-limited tree view.
+
+These explanations are descriptive, not causal. Permuting a feature measures performance sensitivity under a specific synthetic benchmark; split frequency measures tree usage, which can differ sharply from predictive importance; a score surface is a slice through feature space with other variables held at medians, not a density estimate. The report keeps these distinctions explicit.
+
+\section{Positioning and gaps}
+\label{sec:background-positioning}
+Table~\ref{tab:positioning} summarises how StreamGuard relates to neighbouring approaches. Its novelty is not a new anomaly-detection algorithm. Its contribution is the disciplined combination of public-stream ingestion, privacy-aware account-window features, temporal synthetic evaluation, pre-registered feature promotion, and reviewer-oriented forest explanations in one reproducible student project.
+
+\begin{table}[H]
+\centering
+\caption{Positioning of StreamGuard relative to common approaches.}
+\label{tab:positioning}
+\small
+\begin{tabular}{p{0.24\textwidth}p{0.34\textwidth}p{0.34\textwidth}}
+\toprule
+\textbf{Approach} & \textbf{Strength} & \textbf{Limit addressed here}\\
+\midrule
+Manual inspection & Contextual judgment & Does not scale; used only after candidate ranking.\\
+Threshold rules & Fully auditable & Provisional thresholds; no multivariate interaction.\\
+Robust z-score & Simple heavy-tail scaling & Collapses under bulk-import scale inflation.\\
+Isolation Forest & Unsupervised multivariate ranking & Scores are uncalibrated; needs explanation and temporal validation.\\
+Graph / deep methods & Can model relations or sequences & Disproportionate without labels, graph objective, or larger audited sample.\\
+StreamGuard & Reproducible candidates + explanations & Synthetic benchmark only; no human ground truth.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------- Chapter 3 ----------
+\chapter{Data Collection and Preparation}
+\label{chap:data}
+
+\section{Collection design}
+\label{sec:data-collection}
+The collector subscribes to the Jetstream v2 WebSocket endpoint and filters for commit events in the \texttt{app.bsky.feed.post} collection. For each accepted message it writes three artefacts: the raw JSONL envelope, a normalised JSONL record, and the latest sequence cursor. The normalised record extracts receipt time, event time, event kind, account DID, operation, collection, record key, AT URI, cursor, post text, text length, link facets, reply references, language tags, and record creation time, while retaining the original envelope for auditability.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=7mm and 9mm, every node/.style={font=\small}, box/.style={draw=deepblue,rounded corners=2mm,fill=deepblue!5,align=center,text width=2.55cm,minimum height=1.15cm}, arr/.style={-{Latex[length=2.4mm]},thick,draw=deepblue}]
+\node[box] (jet) {\textbf{Jetstream v2}\\post commits};
+\node[box,right=of jet] (ing) {\textbf{Ingestion}\\raw + normalised\\JSONL + cursor};
+\node[box,right=of ing] (qa) {\textbf{QA report}\\aggregate counts\\and quality checks};
+\node[box,right=of qa] (feat) {\textbf{DuckDB features}\\account $\times$ 5-min\\window};
+\node[box,below=of feat] (det) {\textbf{Detectors}\\rules + Isolation\\Forest};
+\node[box,left=of det] (eval) {\textbf{Evaluation}\\benchmark, CV\\ablation, XAI};
+\node[box,left=of eval] (art) {\textbf{Artefacts}\\JSON/CSV + plots\\01--18};
+\node[box,left=of art] (dash) {\textbf{Dashboard}\\five Streamlit\\pages};
+\draw[arr] (jet) -- (ing);
+\draw[arr] (ing) -- (qa);
+\draw[arr] (qa) -- (feat);
+\draw[arr] (feat) -- (det);
+\draw[arr] (det) -- (eval);
+\draw[arr] (eval) -- (art);
+\draw[arr] (art) -- (dash);
+\node[below=2mm of ing,align=center,text width=3.2cm] {\footnotesize cursor checkpointed\\after both writes};
+\end{tikzpicture}}
+\caption{End-to-end StreamGuard pipeline. Public events enter at the left; identifier-free detector artefacts and aggregate dashboard views leave at the right. The local feature table retains DIDs for grouping and is not part of the submission archive.}
+\label{fig:pipeline}
+\end{figure}
+
+Figure~\ref{fig:pipeline} shows the implemented flow. The important reliability property is the write order in ingestion: raw record first, normalised record second, cursor last. If the process stops between writes, the cursor does not claim events that were not persisted. During a live session, reconnects resume from the latest sequence cursor. Across separate spaced sessions, however, \module{run_collect.cmd} starts at the live edge; it does not replay the gap. The design is therefore spaced sampling, not continuous capture.
+
+\section{Collection campaign and final corpus}
+\label{sec:data-campaign}
+The final corpus combines two collection generations. The October historical subset contains 258,041 events from four runs with an older filter; resume was disabled and 168 reconnects were recorded. The December campaign used the v2 collector in eight scheduled 45-minute sessions spaced 2.5 hours apart. Six sessions produced data. Two produced nothing because DNS resolution failed; one of those additionally stalled for about 3.6 hours in system standby, consuming its sampling budget. This history is stated plainly because it determines what the data can and cannot support: six productive December sessions across roughly 30 hours, plus the October snapshot, is a wider temporal sample than October alone, but it is still short, gapped, and non-representative.
+
+\begin{table}[H]
+\centering
+\caption{Final corpus composition from the regenerated staging summary.}
+\label{tab:corpus}
+\small
+\begin{tabular}{lr}
+\toprule
+\textbf{Quantity} & \textbf{Value}\\
+\midrule
+Normalised events & 2,139,064\\
+Commit events & 2,134,539\\
+Account events & 2,467\\
+Identity events & 2,058\\
+Create operations & 2,091,568\\
+Delete operations & 42,354\\
+Update operations & 617\\
+Distinct accounts in staging & 229,979\\
+Mean created-post text length & 96.42 characters\\
+Extracted links on created posts & 182,694\\
+First event time (UTC) & 2026-10-28 10:17:53\\
+Last event time (UTC) & 2026-12-14 13:41:23\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:corpus} reports aggregate staging quality. The distinction between 229,979 distinct staging accounts and 227,428 feature-table accounts matters: the feature table includes only post create/delete activity after filtering and deduplication, whereas staging retains all normalised event kinds.
+
+\begin{table}[H]
+\centering
+\caption{Data-quality checks on the final staging file.}
+\label{tab:quality}
+\small
+\begin{tabular}{p{0.62\textwidth}r}
+\toprule
+\textbf{Check} & \textbf{Result}\\
+\midrule
+Missing account DID & 0\\
+Missing event time & 0\\
+Commit events missing collection & 0\\
+Post events missing deduplication key & 0\\
+Repeated post-event keys after keying & 309\\
+Repeated AT-URI references & 847,745\\
+Post creates with empty text & 35,898\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:quality} requires careful interpretation. Repeated AT-URI references are not necessarily duplicate deliveries: the same post can legitimately appear in create, update, and delete events. Empty text can be valid for non-text records. The quality report is therefore a coverage and integrity audit, not a claim that every repeated URI or empty text is an error. Malformed saved JSONL causes analysis scripts to fail explicitly; malformed live messages are counted and skipped by the collector.
+
+\section{Feature-table scale}
+\label{sec:data-featurescale}
+After filtering to post create/delete commits, deduplicating replayed events when key fields are present, and grouping by account and aligned UTC five-minute window, the feature table contains 469,482 rows. It spans 70 distinct five-minute windows in 14 UTC hour blocks. The December portion is essential: it moves validation and test into later sessions and exposes the detectors to bulk-import extremes absent from the October-only analysis.
+
+\section{Exploratory data analysis}
+\label{sec:data-eda}
+Figures~\ref{fig:plot01}--\ref{fig:plot06} summarise the final corpus before modelling. The dominant event kind is commit and the dominant operation is create, as expected for a post-filtered feed. The per-window distributions are heavily skewed: most account-windows have one post, while a small tail contains very large counts. That tail is scientifically important. It includes both potentially interesting bursts and legitimate bulk imports; the project keeps these windows rather than smoothing them away, but interprets averages cautiously.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/01_event_types.png}
+\caption{Distribution of normalised event kinds in the final corpus. Commit events dominate; account and identity events come from the historical October filter.}
+\label{fig:plot01}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/02_operations.png}
+\caption{Distribution of repository operations. Creates dominate, deletes are a minority, and updates are rare.}
+\label{fig:plot02}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/03_posts_per_window.png}
+\caption{Posts created per account-window. The distribution is extremely right-skewed; most windows contain a single post.}
+\label{fig:plot03}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/04_links_distribution.png}
+\caption{Link-facet counts across account-windows. Link-heavy windows form the tail that motivates the link-volume rule and link-farm pattern.}
+\label{fig:plot04}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/05_text_length.png}
+\caption{Available created-post text lengths. Text length is used only as an aggregate feature; post text itself is never exported.}
+\label{fig:plot05}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/06_posting_rate.png}
+\caption{Posting rate per five-minute window. Extreme rates include bulk-import-like windows that later affect robust scaling.}
+\label{fig:plot06}
+\end{figure}
+
+The exploratory analysis supports the modelling choices. Count features are skewed and bounded below by discrete activity, so median imputation and tree partitioning are more appropriate than Gaussian assumptions. It also warns against over-reading averages: a small number of windows declaring thousands of posts at one timestamp can dominate means, variances, and MAD scales.
+
+% ---------- Chapter 4 ----------
+\chapter{Feature Engineering}
+\label{chap:features}
+
+\section{Unit of analysis and windowing}
+\label{sec:features-unit}
+The unit of analysis is one account $a$ during one aligned five-minute UTC window $t$. For event time $\tau$, the window start is
+\begin{equation}
+  w(\tau)=\left\lfloor \frac{\mathrm{epoch}(\tau)}{300}\right\rfloor \times 300,
+  \label{eq:window}
+\end{equation}
+where $\mathrm{epoch}(\tau)$ is seconds since the Unix epoch. All events for account $a$ with $w(\tau)=t$ are aggregated into one row. This alignment is deliberately calendar-based rather than session-based: it makes windows comparable across collection sessions and prevents leakage of a window across train/validation/test boundaries when whole hour blocks are held out.
+
+Only commit events from \texttt{app.bsky.feed.post} with create or delete operations enter the feature table. Replay deduplication partitions by DID, collection, record key, operation, and cursor when those fields are present, keeping the earliest received copy. Events lacking a full deduplication key pass through rather than being silently discarded; the quality report shows that no post events are missing the key in the final corpus.
+
+\section{Base features}
+\label{sec:features-base}
+The deployed model uses four base activity features. Let $C_{a,t}$ be create events, $D_{a,t}$ delete events, and $L_{a,t}$ the sum of recognised link facets on created posts for account $a$ in window $t$. The base features are defined in Table~\ref{tab:base-features}.
+
+\begin{table}[H]
+\centering
+\caption{Deployed base features. \texttt{posts\_per\_minute} is descriptive and excluded from all models.}
+\label{tab:base-features}
+\small
+\begin{tabular}{p{0.24\textwidth}p{0.42\textwidth}p{0.26\textwidth}}
+\toprule
+\textbf{Feature} & \textbf{Definition} & \textbf{Notes}\\
+\midrule
+\f{posts_created} & $|C_{a,t}|$ & Main volume signal.\\
+\f{delete_count} & $|D_{a,t}|$ & Deletes carry no text/links in the feed.\\
+\f{links_count} & $\sum_{e\in C_{a,t}} \mathrm{link\_count}(e)$ & Recognised link facets only.\\
+\f{avg_text_length} & mean $\mathrm{text\_length}$ over created posts with text & Null if no text; median-imputed later.\\
+\f{posts_per_minute} & $\f{posts_created}/5$ & Descriptive only; duplicates volume.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Excluding \f{posts_per_minute} is a modelling decision, not an omission. Because it is an exact linear rescaling of \f{posts_created}, including both would double-weight the same signal without adding information.
+
+\section{Enriched candidate features}
+\label{sec:features-enriched}
+An enriched 15-feature set extends the base features with language, reply, hashtag/mention, text-shape, duplication, and link-diversity signals. Table~\ref{tab:enriched-features} defines them. These features are always computed by the feature builder, but they are deployed only if the pre-registered ablation rule in Chapter~\ref{chap:methodology} promotes them. On the final data they are not promoted.
+
+\begin{table}[H]
+\centering
+\caption{Enriched features evaluated in the ablation. Definitions are exact aggregate SQL/DuckDB semantics.}
+\label{tab:enriched-features}
+\small
+\begin{tabular}{p{0.26\textwidth}p{0.66\textwidth}}
+\toprule
+\textbf{Feature} & \textbf{Definition}\\
+\midrule
+\f{lang_count} & Distinct non-empty language tags on created posts.\\
+\f{non_english_share} & Share of language-tagged creates whose tags are not English.\textsuperscript{*} \\
+\f{reply_share} & Share of creates with a reply parent reference.\\
+\f{hashtag_count} & Total ASCII hashtag matches, regex \texttt{\#[A-Za-z0-9\_]+}.\\
+\f{mention_count} & Total mention-like matches, regex \texttt{@ [A-Za-z0-9\_.-]+}.\\
+\f{text_length_max} & Maximum created-post text length (0 if none).\\
+\f{text_length_std} & Sample standard deviation of created-post text length (0 if none).\\
+\f{duplicate_text_share} & Share of text-bearing creates belonging to exact-text groups with more than one copy.\textsuperscript{\dag}\\
+\f{short_post_share} & Share of text-bearing creates shorter than 50 characters.\\
+\f{link_density} & \f{links_count} / \f{posts_created}.\\
+\f{unique_link_hosts} & Distinct hosts extracted from created-post link URLs.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textsuperscript{*} Language tags such as \texttt{en-US} are treated as non-English by the current exact-tag rule; this is a known simplification. \textsuperscript{\dag} The duplicate share counts all copies inside duplicate groups, not only excess copies. Empty-text posts are excluded from text-bearing denominators where the definition requires text, but they still contribute to post counts. These caveats are part of the feature contract and are revisited in Chapter~\ref{chap:limits}.
+
+\section{Missing values and leakage control}
+\label{sec:features-missing}
+A window can contain deletes but no created-post text; then \f{avg_text_length} is null. The detectors median-impute missing numeric values using training/statistics appropriate to the fit being performed. Account identifiers are retained only in the local feature file so events can be grouped. Detector exports drop the DID and never export post text or URLs.
+
+% ---------- Chapter 5 ----------
+\chapter{Methodology}
+\label{chap:methodology}
+
+\section{Transparent rule baseline}
+\label{sec:method-rules}
+For each account-window $\mathbf{x}=(p,d,\ell,\bar{t})$, the rule detector evaluates three provisional triggers:
+\begin{align}
+  \mathrm{HIGH\_POST\_VOLUME} &\iff p \ge 10,\\
+  \mathrm{HIGH\_LINK\_VOLUME} &\iff p \ge 3 \;\land\; \ell \ge 5,\\
+  \mathrm{HIGH\_DELETE\_VOLUME} &\iff d \ge 3.
+\end{align}
+One triggered rule yields \texttt{MEDIUM} severity; two or more yield \texttt{HIGH}; otherwise the window is not a rule candidate. Algorithm~\ref{alg:rules} formalises the export logic.
+
+\begin{algorithm}[H]
+\caption{Rule candidate assignment}
+\label{alg:rules}
+\begin{algorithmic}[1]
+\Require account-window features $(p,d,\ell)$
+\Ensure severity in \{\texttt{NORMAL}, \texttt{MEDIUM}, \texttt{HIGH}\}
+\State $r \gets \{\}$
+\If{$p \ge 10$} \State add \texttt{HIGH\_POST\_VOLUME} to $r$ \EndIf
+\If{$p \ge 3$ and $\ell \ge 5$} \State add \texttt{HIGH\_LINK\_VOLUME} to $r$ \EndIf
+\If{$d \ge 3$} \State add \texttt{HIGH\_DELETE\_VOLUME} to $r$ \EndIf
+\If{$|r| \ge 2$} \State \Return \texttt{HIGH} \EndIf
+\If{$|r| = 1$} \State \Return \texttt{MEDIUM} \EndIf
+\State \Return \texttt{NORMAL}
+\end{algorithmic}
+\end{algorithm}
+
+These thresholds are interpretable starting points chosen before seeing labels. They are not calibrated moderation thresholds.
+
+\section{Isolation Forest}
+\label{sec:method-if}
+Let $\psi$ be the subsample size used by each tree. For a point $\mathbf{x}$, let $h(\mathbf{x})$ be its path length in one random isolation tree. The normalising constant for average path length of an unsuccessful search in a binary search tree is
+\begin{equation}
+  c(n)=2H(n-1)-\frac{2(n-1)}{n},
+  \label{eq:cn}
+\end{equation}
+where $H(\cdot)$ is the harmonic number and $c(n)=0$ for $n\le 1$. The Isolation Forest anomaly score is
+\begin{equation}
+  s(\mathbf{x}) = 2^{-\mathbb{E}[h(\mathbf{x})]/c(\psi)} \in (0,1],
+  \label{eq:if-score}
+\end{equation}
+with values near 1 indicating easy isolation and values near 0.5 indicating no clear isolation. StreamGuard stores \f{anomaly_score} as the negated scikit-learn decision function so that larger values remain easier to read as ``more unusual''; this stored score is a ranking score, not a probability.
+
+The deployed configuration uses 200 trees, \f{max_samples}="auto" (scikit-learn internally uses $\min(256,n)$ for a dataset of $n$ rows), contamination 0.02 by default, and random seed 42. Median imputation is fitted on the training data. In dashboard candidate generation the model is fitted on the full snapshot and contamination controls the approximate candidate fraction. In benchmark evaluation the model is fitted only on clean training blocks and a validation-selected threshold is applied to test; these are two different fits and their numbers must not be conflated.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.92\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,
+  pt/.style={circle,fill=slate,inner sep=1.1pt},
+  anom/.style={circle,fill=amber,draw=ink,inner sep=1.6pt},
+  part/.style={draw=deepblue,thick}]
+  \draw[part] (0,0) rectangle (7,4.4);
+  \draw[part] (3.0,0)--(3.0,4.4);
+  \draw[part] (3.0,2.6)--(7,2.6);
+  \draw[part] (3.0,2.6)--(5.1,2.6);
+  \draw[part] (5.1,2.6)--(5.1,4.4);
+  \draw[part] (5.1,2.6)--(7,3.55);
+  \foreach \p in {(0.55,0.55),(0.95,0.95),(1.35,0.65),(1.75,1.25),(0.75,1.75),(1.25,2.15),(2.05,0.85),(2.35,1.65),(1.05,3.2),(1.85,3.55),(2.45,2.85),(0.45,2.65)}
+    \node[pt] at \p {};
+  \foreach \p in {(3.55,3.85),(6.45,1.05),(6.55,4.0)}
+    \node[anom] at \p {};
+  \draw[-{Latex[length=2.4mm]},thick,draw=amber] (6.55,4.0) -- (5.75,3.25);
+  \draw[-{Latex[length=2.4mm]},thick,draw=amber] (3.55,3.85) -- (4.15,3.2);
+  \node[align=center] at (3.5,-0.55) {posts\_created};
+  \node[rotate=90,align=center] at (-0.55,2.2) {links\_count};
+  \node[align=left,text width=4.8cm] at (9.7,3.5) {\textbf{Short path}\\\small Isolated after few random splits.};
+  \node[align=left,text width=4.8cm] at (9.7,1.55) {\textbf{Long path}\\\small Dense normal windows require many splits.};
+  \draw[-{Latex[length=2.2mm]},draw=slate] (7.35,1.55)--(7.15,1.55);
+\end{tikzpicture}}
+\caption{Schematic of Isolation Forest intuition. Random recursive partitions isolate sparse points quickly; dense normal regions require longer paths. The diagram is schematic, not a fitted tree.}
+\label{fig:if-schematic}
+\end{figure}
+
+Figure~\ref{fig:if-schematic} illustrates the core idea from \citet{liu2008isolation}: abnormality is operationalised as ease of isolation.
+
+\section{Robust z-score baseline}
+\label{sec:method-robustz}
+For feature $j$ with training median $m_j$ and median absolute deviation $\mathrm{MAD}_j$, the robust scale is $s_j=1.4826\,\mathrm{MAD}_j$, with fallbacks to population standard deviation or 1 if the MAD is zero. The row score is
+\begin{equation}
+  z(\mathbf{x})=\max_j \frac{|x_j-m_j|}{s_j}.
+  \label{eq:robustz}
+\end{equation}
+The same train/validation/test protocol as the Isolation Forest is used: statistics are fitted on clean training blocks, the threshold maximises validation F1, and the threshold is applied unchanged to test.
+
+\section{Time-ordered planted-anomaly benchmark}
+\label{sec:method-benchmark}
+Because the real corpus is unlabeled, controlled performance is measured on synthetic anomalies planted into validation and test blocks. Non-injected rows are assumed normal for benchmark purposes. This assumption is necessary and limiting: real unusual activity may already exist in the blocks, so benchmark precision is precision against the planted-pattern definition, not against human spam labels.
+
+The split uses whole UTC hour blocks. A block whose row count is below $\max(10,0.25\times\mathrm{median\ block\ size})$ is treated as partial and cannot define validation or test. Training uses all blocks before validation and receives no injections. Validation is the penultimate usable block; test is the final usable block.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\small,box/.style={draw=ink,minimum width=0.78cm,minimum height=0.62cm,align=center},arr/.style={-{Latex[length=2.2mm]},thick,draw=deepblue}]
+\foreach \i/\x in {1/0,2/0.86,3/1.72,4/2.58,5/3.44,6/4.30,7/5.16,8/6.02,9/6.88,10/7.74,11/8.60,12/9.46}
+  \node[box,fill=deepblue!12] at (\x,1.55) {$B_{\i}$};
+\node[box,fill=tealgreen!18] at (10.32,1.55) {$B_{13}$};
+\node[box,fill=amber!22] at (11.18,1.55) {$B_{14}$};
+\node[align=center] at (4.95,2.35) {\textbf{Train (clean)} \\ earliest 12 blocks};
+\node[align=center] at (10.32,2.35) {\textbf{Validation}};
+\node[align=center] at (11.18,2.35) {\textbf{Test}};
+\node[align=center,text width=12cm] at (5.75,0.45) {Rolling-origin CV repeats the pattern: train on earlier blocks, choose threshold on the next block, score the following block.};
+\draw[arr] (0.4,0.95) -- (6.6,0.95);
+\draw[arr] (6.8,0.95) -- (10.0,0.95);
+\draw[arr] (10.4,0.95) -- (11.1,0.95);
+\end{tikzpicture}}
+\caption{Headline temporal split and rolling-origin idea. Whole hour blocks are never split; validation and test each receive planted anomalies at about 1\%.}
+\label{fig:splitdiagram}
+\end{figure}
+
+Table~\ref{tab:split} gives the final split. Validation and test are separate December sessions (14 Dec 09:00 and 14 Dec 13:00 UTC), so the headline evaluation also tests transport across time within the December campaign.
+
+\begin{table}[H]
+\centering
+\caption{Final benchmark split. Planted counts are validation 431 and test 593.}
+\label{tab:split}
+\small
+\begin{tabular}{p{0.20\textwidth}p{0.28\textwidth}rrr}
+\toprule
+\textbf{Split} & \textbf{Blocks / windows} & \textbf{Rows} & \textbf{Planted} & \textbf{Role}\\
+\midrule
+Train & 12 blocks / 55 windows & 367,098 & 0 & Fit clean model\\
+Validation & 14 Dec 09:00 / 8 windows & 43,054 & 431 & Select threshold\\
+Test & 14 Dec 13:00 / 7 windows & 59,330 & 593 & Score\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:patterns} summarises the four planted stories. Injection count per evaluated block is $\max(200,\mathrm{round}(0.01n))$, distributed across four patterns with weights BURST\_SPAM 0.25, LINK\_FARM 0.25, DELETE\_REPOST 0.20, and COORDINATED\_CLUSTER 0.30. Test, validation, and bootstrap use independent RNG streams derived from seed 42. Enriched-field values for injected rows are generated coherently per pattern from a separate stream so that base planted rows remain comparable between feature sets.
+
+\begin{table}[H]
+\centering
+\caption{Synthetic planted patterns. Ranges are design ranges, not estimates of real attacker behaviour.}
+\label{tab:patterns}
+\small
+\begin{tabular}{p{0.30\textwidth}p{0.34\textwidth}p{0.28\textwidth}}
+\toprule
+\textbf{Pattern} & \textbf{Base-feature story} & \textbf{Expected signal}\\
+\midrule
+BURST\_SPAM & Many creates, few deletes/links, short text & Volume burst\\
+LINK\_FARM & Moderate creates, many links & Link intensity\\
+DELETE\_REPOST & Many creates and deletes & Churn / repost behaviour\\
+COORDINATED\_CLUSTER & Several accounts, shared windows, many links & Synchronous link activity\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Threshold selection maximises F1 on validation only. The oracle best-F1 threshold (tuned on test) is reported by the code only as an upper-bound reference and is not a deployable result. Bootstrap percentile intervals use 300 row resamples.
+
+\section{Metrics}
+\label{sec:method-metrics}
+For binary predictions with true positives $TP$, false positives $FP$, false negatives $FN$, and true negatives $TN$:
+\begin{align}
+  \mathrm{Precision} &= \frac{TP}{TP+FP}, &
+  \mathrm{Recall} &= \frac{TP}{TP+FN},\\
+  \mathrm{F1} &= \frac{2\,TP}{2\,TP+FP+FN}, &
+  J(A,B) &= \frac{|A\cap B|}{|A\cup B|}.
+\end{align}
+PR-AUC is computed as average precision,
+\begin{equation}
+  \mathrm{AP}=\sum_n (R_n-R_{n-1})P_n,
+  \label{eq:ap}
+\end{equation}
+where $P_n$ and $R_n$ are precision and recall at the $n$-th threshold. ROC-AUC is reported secondarily. Per-pattern recall is detected planted windows divided by injected planted windows for that pattern. Jaccard overlap between rule and model candidate sets measures agreement only; it is not accuracy.
+
+\section{Rolling-origin cross-validation}
+\label{sec:method-cv}
+Cross-validation uses expanding-window rolling origin over hour blocks. For fold $k$, training uses earlier blocks, threshold selection uses the next block, and scoring uses the following block. Folds must satisfy minimum train/evaluation row counts and a minimum injected count. With 14 blocks, 11 folds are available under the configuration and the latest 8 are used; the final fold reproduces the headline split. Because folds overlap, their metrics are stability indicators rather than independent samples.
+
+\section{Pre-registered feature ablation}
+\label{sec:method-ablation}
+The ablation compares the base 4-feature set with the enriched 15-feature set on identical clean training blocks, identical validation/test injections, and validation-selected thresholds. The promotion rule was fixed before inspecting the comparison: enriched features become primary only if \emph{all} conditions hold:
+\begin{enumerate}[leftmargin=2.2em]
+  \item validation PR-AUC improves by at least 0.01: $\Delta \mathrm{AP}_{val} \ge 0.01$;
+  \item validation bootstrap intervals do not overlap in the favourable direction;
+  \item no planted-pattern test recall drops by more than 0.05.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\resizebox{0.82\textwidth}{!}{%
+\begin{tikzpicture}[font=\small,node distance=8mm,
+  box/.style={draw=deepblue,rounded corners=2mm,fill=deepblue!5,align=center,text width=4.6cm,minimum height=0.95cm},
+  dia/.style={draw=amber,fill=amber!10,diamond,align=center,text width=2.7cm,minimum width=4.6cm,minimum height=2.1cm,inner sep=0.5mm},
+  arr/.style={-{Latex[length=2.4mm]},thick,draw=deepblue}]
+\node[box] (start) {Fit base and enriched\\identical temporal split};
+\node[dia,below=of start] (c1) {$\Delta$AP$_{val}$\\$\ge 0.01$?};
+\node[dia,below=of c1] (c2) {Bootstrap CIs\\disjoint?};
+\node[dia,below=of c2] (c3) {Max pattern\\recall drop $\le$ 0.05?};
+\node[box,below=of c3] (keep) {\textbf{Keep base features}};
+\node[box,right=2.2cm of c3] (promote) {\textbf{Promote enriched}};
+\draw[arr] (start)--(c1);
+\draw[arr] (c1)--(c2);
+\draw[arr] (c2)--(c3);
+\draw[arr] (c3)--(keep);
+\draw[arr] (c3)--(promote);
+\end{tikzpicture}}
+\caption{Pre-registered ablation promotion rule. All three gates must pass; failure at any gate keeps the base feature set deployed.}
+\label{fig:ablationflow}
+\end{figure}
+
+\section{Explainability and forest inspection}
+\label{sec:method-xai}
+Permutation importance shuffles one feature in the imputed validation matrix and measures the drop in average precision, averaged over 10 repeats:
+\begin{equation}
+  \Delta_j = \mathrm{AP}_{val} - \frac{1}{R}\sum_{r=1}^{R}\mathrm{AP}_{val}^{(r,j)}.
+  \label{eq:perm}
+\end{equation}
+Split importance counts the fraction of tree splits using each feature, plus a depth-weighted variant with weight $2^{-\mathrm{depth}}$. Isolation depth summarises mean leaf depth over trees. Local explanations combine robust-z deviations, mean isolation depth, depth percentile against sampled training rows, and the modal final-split feature. Forest views add a 40$\times$40 score surface over \f{posts_created} $\times$ \f{links_count} with other features held at training medians, representative isolation paths through tree 0, and a depth-4 truncated tree diagram.
+
+% ---------- Chapter 6 ----------
+\chapter{Implementation}
+\label{chap:implementation}
+
+\section{Software architecture}
+\label{sec:impl-architecture}
+The project is deliberately small: Python modules, DuckDB for feature aggregation \citep{duckdbDocs}, scikit-learn for modelling \citep{sklearnIsolationForest,sklearnMetrics}, pandas for tabular handling \citep{pandasDocs}, matplotlib for static figures \citep{matplotlibDocs}, and Streamlit for the dashboard \citep{streamlitDocs}. Table~\ref{tab:modules} maps the principal files to responsibilities.
+
+\begin{table}[H]
+\centering
+\caption{Principal modules and responsibilities.}
+\label{tab:modules}
+\footnotesize
+\begin{tabular}{p{0.34\textwidth}p{0.58\textwidth}}
+\toprule
+\textbf{File} & \textbf{Responsibility}\\
+\midrule
+\module{streamguard_ingest.py} & Jetstream v2 collector; raw/normalised JSONL; cursor checkpointing; reconnects; run summaries.\\
+\module{streamguard_report.py} & Aggregate staging QA; counts, missing fields, duplicates, lengths, links, SHA-256.\\
+\module{streamguard_features.py} & DuckDB filtering, deduplication, five-minute aggregation; CSV/Parquet export.\\
+\module{streamguard_detect.py} & Transparent rules and severity export.\\
+\module{streamguard_model.py} & Deployed Isolation Forest; base/enriched feature-set handling.\\
+\module{streamguard_evaluate.py} & Unlabeled contamination sensitivity and rule/model overlap.\\
+\module{streamguard_benchmark.py} & Temporal split, injection, thresholds, metrics, bootstrap, shared benchmark library.\\
+\module{streamguard_cv.py} & Rolling-origin cross-validation.\\
+\module{streamguard_ablation.py} & Base-vs-enriched pre-registered promotion decision.\\
+\module{streamguard_explain.py} & Permutation/split importance, sweep, depths, local explanations.\\
+\module{streamguard_forest.py} & Score surface, isolation paths, shallow tree, provenance.\\
+\module{streamguard_data.py} & Cached dashboard data layer; filters; privacy-aware loaders.\\
+\module{streamguard_pages.py} & Five dashboard page renderers.\\
+\module{streamguard_charts.py} & Altair charts for dashboard aggregates.\\
+\module{streamguard_ui.py}, \module{streamguard_style.py} & HTML/CSS builders, palette, formatting, matplotlib style.\\
+\module{streamguard_plots.py} & Static plots 01--08 from staging/features/alerts.\\
+\module{make_submission.py} & Allow-list submission ZIP; excludes real local data.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Reproducible pipeline}
+\label{sec:impl-pipeline}
+The dashboard-free refresh order is:
+\begin{verbatim}
+streamguard_report.py -> streamguard_features.py -> streamguard_detect.py
+-> streamguard_model.py -> streamguard_evaluate.py
+-> streamguard_benchmark.py -> streamguard_ablation.py
+-> streamguard_cv.py -> streamguard_explain.py -> streamguard_forest.py
+\end{verbatim}
+{\sloppy On Windows, \module{run_refresh.cmd} executes this sequence and logs each step. \module{streamguard_plots.py} additionally regenerates plots 01--08; it reads the full staging file, so it is memory-heavier than the refresh path and should be run with adequate RAM. The unit-test suite (78 tests) covers cursor handling, normalisation, feature aggregation, enriched coherence, rule severity, model determinism, CV disjointness, the partial-block guard, ablation decisions, explanation anonymity, data-layer filters, UI escaping, and submission privacy.\par}
+
+\section{Dashboard}
+\label{sec:impl-dashboard}
+The Streamlit dashboard has five pages: Overview, Candidates, Benchmark, Explain, and Methods \& limits. Figures~\ref{fig:dash-overview}--\ref{fig:dash-methods} are real captures from the final artifacts on 14 December 2026. Sidebar hour-block pills are date-qualified across days; descriptive chart axes may still aggregate by hour-of-day label, so the report text distinguishes pill identity from chart-axis summarisation.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{screenshots/dashboard_overview.png}
+\caption{Overview page: snapshot KPIs, rule/model counts, overlap, benchmark teaser, and activity by selected hour blocks.}
+\label{fig:dash-overview}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{screenshots/dashboard_candidates.png}
+\caption{Candidates page: review-queue counts, method agreement, rule triggers, and contamination sensitivity for the selected blocks.}
+\label{fig:dash-candidates}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{screenshots/dashboard_benchmark.png}
+\caption{Benchmark page: held-out Isolation Forest metrics, method comparison, threshold sensitivity, cross-validation, and per-pattern recall.}
+\label{fig:dash-benchmark}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{screenshots/dashboard_explain.png}
+\caption{Explain page: permutation and split importance, hyperparameter sensitivity, local explanations, score surface, isolation paths, shallow tree, and provenance.}
+\label{fig:dash-explain}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{screenshots/dashboard_methods.png}
+\caption{Methods \& limits page: pipeline, feature table, rules, model configuration, evaluation protocol, privacy boundaries, and limitations.}
+\label{fig:dash-methods}
+\end{figure}
+
+Hour-block and severity filters affect descriptive Overview/Candidates views. Benchmark and Explain results are fixed evaluation artefacts and do not change with sidebar filters. Method overlap is computed over all severities because the exported model-score table has no severity or account key, only an \f{is_rule_alert} flag.
+
+\section{Privacy and security design}
+\label{sec:impl-privacy}
+Raw staging, normalised staging, and the feature table are local sensitive research data: they contain DIDs and, in staging, post text and link URLs. They are git-ignored and excluded from the submission archive. Detector exports omit DIDs and text, but exact timestamps plus feature vectors on public data remain potentially linkable; they are therefore still treated as private. The dashboard loaders read only required columns and never display DIDs or post text. The Explain page is the only row-level dashboard view: it shows scored windows and offers \f{explain_local.csv} with feature values, scores, depths, and synthetic pattern labels, but no account identifier or text.
+
+% ---------- Chapter 7 ----------
+\chapter{Results and Discussion}
+\label{chap:results}
+
+\section{Candidate generation on the full corpus}
+\label{sec:results-candidates}
+On the full 469,482-row corpus, the rule baseline flags 4,370 windows (574 HIGH and 3,796 MEDIUM). The deployed Isolation Forest at 2\% contamination flags 9,385 windows. Their overlap is 4,150 windows; 220 windows are rules-only and 5,235 are model-only. The union therefore contains 9,605 windows (2.05\% of rows), while 459,877 windows (97.95\%) are flagged by neither method.
+
+\begin{table}[H]
+\centering
+\caption{Unlabeled candidate sensitivity on the full snapshot. Overlap measures agreement, not correctness.}
+\label{tab:sensitivity}
+\small
+\begin{tabular}{rrrrrr}
+\toprule
+\textbf{Contamination} & \textbf{Model} & \textbf{Overlap} & \textbf{Rules only} & \textbf{Model only} & \textbf{Jaccard}\\
+\midrule
+1\% & 4,554 & 3,015 & 1,355 & 1,539 & 0.5102\\
+2\% & 9,385 & 4,150 & 220 & 5,235 & 0.4321\\
+5\% & 23,447 & 4,370 & 0 & 19,077 & 0.1864\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:sensitivity} shows the expected contamination effect: increasing the flagged fraction mechanically increases overlap while diluting Jaccard similarity. At 5\%, the model includes every rule candidate in this corpus, but also adds more than nineteen thousand model-only windows. The 2\% setting is retained as the deployed default because it was fixed before evaluation and controls review volume; it is not an estimated spam prevalence.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/07_anomaly_severity.png}
+\caption{Rule-candidate severity distribution on the final corpus: 574 HIGH and 3,796 MEDIUM windows.}
+\label{fig:plot07}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/08_rule_triggers.png}
+\caption{Trigger counts among rule candidates. Windows can trigger multiple rules, so trigger shares need not sum to 100\%.}
+\label{fig:plot08}
+\end{figure}
+
+Figures~\ref{fig:plot07} and \ref{fig:plot08} show that most rule candidates are MEDIUM severity and that high-volume, link-volume, and delete-volume triggers all contribute. The small rules-only segment at 2\% (220 windows) indicates that the forest largely covers the rule hypotheses while adding a much broader multivariate candidate set.
+
+\section{Headline benchmark}
+\label{sec:results-benchmark}
+Table~\ref{tab:headline} reports the controlled benchmark. The Isolation Forest is the strongest deployable ranking method by PR-AUC and F1 at the validation-selected threshold. The rules have perfect recall by construction---every planted pattern range was designed to satisfy at least one rule---so their informative benchmark number is precision under a fixed rule set, not recall. The robust z-score baseline collapses almost to the 1\% base rate; this is discussed below.
+
+\begin{table}[H]
+\centering
+\caption{Final synthetic benchmark on the held-out test block (59,330 rows + 593 planted).}
+\label{tab:headline}
+\small
+\begin{tabular}{p{0.24\textwidth}rrrrrr}
+\toprule
+\textbf{Method} & \textbf{Threshold} & \textbf{Flagged} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{PR-AUC}\\
+\midrule
+Rules & fixed & 1,193 & 0.4971 & 1.0000 & 0.6641 & ---\\
+Isolation Forest & 0.088031 & 697 & 0.7590 & 0.8921 & 0.8202 & 0.7248\\
+Robust z-score & 0.181287 & 51,983 & 0.0108 & 0.9494 & 0.0214 & 0.0074\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The Isolation Forest test PR-AUC is 0.7248 with bootstrap 95\% CI [0.6855, 0.7615]; ROC-AUC is 0.9982 [0.9979, 0.9985]. Validation PR-AUC is lower (0.6918), so the test block is not simply an easier copy of validation. At fixed review budgets, precision@100 is 0.600 (recall 0.1012) and precision@200 is 0.645 (recall 0.2175). An oracle threshold tuned directly on test would reach F1 0.8230 at threshold 0.08519; it is reported only as a non-deployable upper-bound reference and is close to the validation-selected operating point, indicating that threshold selection did not depend on test leakage.
+
+These numbers are lower than the October-only analysis. That is expected rather than alarming: training now includes December bulk-import extremes, and validation/test come from later December sessions. The extended evaluation is harder and more honest.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/09_pr_curve.png}
+\caption{Precision--recall curve for the Isolation Forest on the held-out test block. The dashed horizontal level is the 1\% anomaly base rate.}
+\label{fig:plot09}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/10_confusion_matrix.png}
+\caption{Confusion matrix at the validation-selected threshold. The operating point favours recall while retaining precision 0.759.}
+\label{fig:plot10}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/11_score_distribution.png}
+\caption{Anomaly-score distributions for planted and non-planted test rows. Separation is strong but not perfect, especially for burst-like rows.}
+\label{fig:plot11}
+\end{figure}
+
+\section{Per-pattern recall}
+\label{sec:results-perpattern}
+{\sloppy Table~\ref{tab:perpattern} breaks test recall down by synthetic pattern. The forest detects every DELETE\_REPOST window, most LINK\_FARM and COORDINATED\_CLUSTER windows, and about four fifths of BURST\_SPAM windows. The rules detect all planted windows by construction.\par}
+
+\begin{table}[H]
+\centering
+\caption{Per-pattern test recall at the validation-selected threshold.}
+\label{tab:perpattern}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Pattern} & \textbf{Injected} & \textbf{IF detected} & \textbf{IF recall} & \textbf{Rules recall}\\
+\midrule
+BURST\_SPAM & 148 & 117 & 0.7905 & 1.0000\\
+LINK\_FARM & 148 & 140 & 0.9459 & 1.0000\\
+DELETE\_REPOST & 119 & 119 & 1.0000 & 1.0000\\
+COORDINATED\_CLUSTER & 178 & 153 & 0.8596 & 1.0000\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The pattern table also explains the ablation decision: BURST\_SPAM is the pattern most damaged by enriched features, plausibly because several enriched text-shape variables add variance without adding burst-specific signal beyond post count.
+
+\section{Cross-validation stability}
+\label{sec:results-cv}
+Across the eight used rolling-origin folds, Isolation Forest PR-AUC averages 0.7616 (standard deviation 0.0548; range 0.6673--0.8319), ROC-AUC averages 0.9983, precision averages 0.7615, recall averages 0.9027, and F1 averages 0.8256. The rules average F1 0.6805 with recall 1.000 by construction. The robust z-score averages PR-AUC 0.2555 with very large dispersion (standard deviation 0.3211), reflecting the transition from October-only folds, where it still worked, to December-influenced folds, where it collapses.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/15_cv_folds.png}
+\caption{Rolling-origin cross-validation folds. The final fold reproduces the headline split; earlier folds show temporal stability and the robust-z degradation.}
+\label{fig:plot15}
+\end{figure}
+
+The CV evidence supports a measured conclusion: the Isolation Forest ranking is broadly stable across temporal folds, but the headline test block is one seven-window session and should not be over-interpreted as a precise universal estimate. Folds overlap in training data, so they are not independent replications.
+
+\section{Feature ablation: a negative promotion decision}
+\label{sec:results-ablation}
+The enriched feature set improves ranking metrics but fails the pre-registered promotion rule. Validation PR-AUC rises from 0.6918 to 0.8164 ($\Delta=+0.1246$), and the validation bootstrap intervals do not overlap ([0.6434, 0.7419] versus [0.7690, 0.8570]). Test PR-AUC also rises from 0.7248 to 0.8109, and test precision rises from 0.7590 to 0.7925 at similar F1 (0.8202 for both).
+
+\begin{table}[H]
+\centering
+\caption{Ablation summary. The decision is governed by the pre-registered rule, not by test PR-AUC alone.}
+\label{tab:ablation}
+\small
+\begin{tabular}{p{0.34\textwidth}rr}
+\toprule
+\textbf{Quantity} & \textbf{Base} & \textbf{Enriched}\\
+\midrule
+Validation PR-AUC & 0.6918 & 0.8164\\
+Validation 95\% CI & [0.6434, 0.7419] & [0.7690, 0.8570]\\
+Validation precision / recall & 0.7108 / 0.8840 & 0.7686 / 0.8399\\
+Test PR-AUC & 0.7248 & 0.8109\\
+Test precision / recall / F1 & 0.7590 / 0.8921 / 0.8202 & 0.7925 / 0.8499 / 0.8202\\
+BURST\_SPAM recall & 0.7905 & 0.5608\\
+DELETE\_REPOST recall & 1.0000 & 0.8655\\
+Decision & \multicolumn{2}{c}{\textbf{Keep base: recall-drop gate fails}}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/18_feature_ablation.png}
+\caption{Base-versus-enriched ablation. Enriched features improve ranking but reduce recall for BURST\_SPAM and DELETE\_REPOST beyond the allowed 0.05 drop.}
+\label{fig:plot18}
+\end{figure}
+
+Table~\ref{tab:ablation} and Figure~\ref{fig:plot18} are the clearest example of why the rule was fixed in advance. A post hoc analyst might promote the enriched set because test PR-AUC is higher. The pre-registered protocol instead protects pattern-level recall: a feature set that misses 23 additional points of BURST\_SPAM recall is not accepted as primary without further validation. Reporting the negative decision is a methodological strength.
+
+\section{Why the robust z-score collapses}
+\label{sec:results-robustz}
+The robust z-score baseline is not suffering from a coding error. Its validation PR-AUC is 0.0073 and test PR-AUC is 0.0074, below the 1\% planted base rate and with ROC-AUC below 0.5. The mechanism is scale contamination by legitimate extremes. Training now includes December windows in which an account declares thousands of posts with the same timestamp. Those windows increase feature dispersion and MAD scales; planted anomalies with tens of posts then appear less extreme relative to the inflated scale. The October-only folds in CV show the baseline working before such extremes dominate training.
+
+The lesson is general: robust does not mean immune. Median/MAD scaling resists a minority of outliers, but repeated bulk-import windows and raw-count features can still distort the reference distribution. Tree isolation is less sensitive in this corpus because random partitions isolate sparse high-count regions without estimating a global scale.
+
+\section{Explaining the forest}
+\label{sec:results-xai}
+{\sloppy Permutation importance on validation gives mean PR-AUC drops of 0.2165 for \f{links_count}, 0.1706 for \f{delete_count}, 0.0920 for \f{posts_created}, and -0.0477 for \f{avg_text_length}. The negative value for average text length means shuffling it slightly improved validation average precision under this synthetic benchmark; it must not be read as proof that text length is harmful in reality. Split frequency tells a different story: \f{avg_text_length} accounts for 60.43\% of splits, followed by \f{posts_created} (19.70\%), \f{links_count} (13.62\%), and \f{delete_count} (6.25\%). The depth-weighted shares are more balanced: 37.49\%, 24.25\%, 21.68\%, and 16.58\% respectively.\par}
+
+Table~\ref{tab:importance} gathers the two importance views.
+
+\begin{table}[H]
+\centering
+\caption{Permutation and split importance for the benchmark Isolation Forest.}
+\label{tab:importance}
+\small
+\begin{tabular}{p{0.26\textwidth}rrp{0.20\textwidth}r}
+\toprule
+\textbf{Feature} & \textbf{Permutation drop} & \textbf{Split share} & \textbf{Depth-weighted}\\
+\midrule
+\f{links_count} & 0.2165 & 0.1362 & 0.2168\\
+\f{delete_count} & 0.1706 & 0.0625 & 0.1658\\
+\f{posts_created} & 0.0920 & 0.1970 & 0.2425\\
+\f{avg_text_length} & -0.0477 & 0.6043 & 0.3749\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/12_feature_importance.png}
+\caption{Permutation importance (left) versus split usage (right). The two views answer different questions and must not be merged into a causal ranking.}
+\label{fig:plot12}
+\end{figure}
+
+The hyperparameter sweep contains eleven rows but nine distinct configurations because the default point repeats across one-dimensional sweeps. Validation PR-AUC is 0.6918 at the default (200 trees, \f{max_samples}="auto", contamination 0.02). The best sweep point by validation PR-AUC is \f{max_samples}=128 at 0.7892, but one fit per point with a fixed seed is not enough evidence to change the deployed default, especially when contamination changes flagged rates without changing the ranking PR-AUC in the sweep implementation. The report therefore retains the pre-set defaults and treats the sweep as sensitivity analysis.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/16_hyperparameter_sensitivity.png}
+\caption{Hyperparameter sensitivity on validation. Eleven rows contain nine distinct configurations; the apparent \texttt{max\_samples}=128 peak is treated as seed/config noise, not a retuning instruction.}
+\label{fig:plot16}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/13_forest_surface.png}
+\caption{Two-dimensional Isolation Forest score surface over posts created and link count, with other features held at training medians. The contour is the validation threshold; the surface is a model slice, not a density estimate.}
+\label{fig:plot13}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/14_isolation_paths.png}
+\caption{Representative isolation paths through tree 0 for the highest-scoring planted row of each pattern. Paths illustrate isolation mechanics for one tree, not the full ensemble vote.}
+\label{fig:plot14}
+\end{figure}
+
+\begin{landscape}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.94\linewidth]{figures/17_tree_structure.png}
+\caption{Depth-limited export of tree 0 (maximum depth 4). Shallow leaves correspond to easily isolated regions in this single tree.}
+\label{fig:plot17}
+\end{figure}
+\end{landscape}
+
+Figures~\ref{fig:plot13}--\ref{fig:plot17} make the forest inspectable. The surface shows that high post and link counts move toward the flagged region when other features are held at medians. The paths show concrete split sequences for representative planted rows. The shallow tree is intentionally truncated: it is a teaching and audit view, not a claim that one depth-4 tree explains the 200-tree ensemble. Mean isolation depth is 7.75 on sampled training rows and 7.71 on test rows, consistent with a deeply averaged ensemble rather than a single shallow rule.
+
+\section{Discussion}
+\label{sec:results-discussion}
+StreamGuard demonstrates a complete exploratory workflow rather than a deployable moderation system. Its strongest evidence is controlled: under a temporal holdout with planted patterns, the Isolation Forest recovers most injected anomalies with precision 0.759 and recall 0.892 at the validation operating point. Its weakest evidence is external validity: the test block is seven windows from one December session, non-injected rows may contain real unusual activity, and injected enriched fields are synthetic by design.
+
+The ablation result is scientifically valuable precisely because it is mixed. Enriched features contain real signal for ranking, as shown by validation and test PR-AUC gains. But the pre-registered recall safeguard prevents promoting a feature set that sacrifices burst detection. A future study could promote a revised enriched set only after changing the feature definitions, using multiple seeds, or obtaining human-reviewed labels; it should not simply relax the rule after seeing the result.
+
+% ---------- Chapter 8 ----------
+\chapter{Limitations, Ethics, and Reliability}
+\label{chap:limits}
+
+\section{Statistical limitations}
+The benchmark has no human ground truth. It measures recovery of planted patterns under the assumption that non-injected rows are normal. If real spam, automation, or bulk imports already exist in validation/test, benchmark precision is contaminated. The test block contains only seven five-minute windows from one 45-minute session; although it has 59,330 account rows, the effective temporal sample is small. The threshold was selected on validation, but ablation, CV, explainability, and forest views reuse the same test block and seed, so the split is not a sealed one-shot holdout for every modelling decision.
+
+Cross-validation uses overlapping expanding windows and the latest eight of eleven available folds. It demonstrates temporal stability but does not produce independent confidence intervals. The hyperparameter sweep uses one seed and contains repeated default configurations; apparent peaks should not be over-read.
+
+\section{Data limitations}
+Collection is spaced and incomplete. The October subset used an older filter and no resume; the December campaign lost two sessions to DNS failure and part of another to standby. Bursts between sessions are missed. The sample is a convenience sample from two short periods, not a representative sample of Bluesky languages, regions, communities, or time periods. Location is unavailable in the feed used here; language tags are not a substitute for geography.
+
+Bulk-import windows are retained because they are real events in the data, but they dominate raw-count averages and scales. Repeated AT-URI references are not automatically duplicate deliveries. Empty-text creates can be valid. Feature caveats include ASCII-only hashtag matching, exact-tag language counting, duplicate-text share counting all copies in duplicate groups, and text-length statistics that become null for textless windows before imputation.
+
+\section{Ethics and privacy}
+Public posting does not remove the ethical duty of care. StreamGuard must not be used to accuse accounts of being bots, to automate enforcement, or to publish lists of suspicious users. Its outputs are review candidates. Raw and staging data contain identifiers and post content and remain local. Feature files contain DIDs locally. Detector exports omit DIDs and text but remain linkable through exact timestamps and feature vectors. The dashboard and submission archive therefore expose aggregates, synthetic fixtures, and identifier-free scored views only.
+
+No fairness analysis is claimed. Activity norms differ by language, community, profession, accessibility tooling, and breaking-news context. A future human-reviewed study would need a labelling protocol, disagreement analysis, calibration assessment, and subgroup error analysis before any operational use.
+
+\section{Reliability and reproducibility}
+The pipeline is deterministic where it matters: model seed 42, fixed injection streams, explicit malformed-input failures, and version recording in artefacts. The full refresh regenerates features, detectors, benchmark, ablation, CV, explanations, and forest views from staging. Static plots 01--08 require the separate plots script and adequate memory because it loads the staging file. The submission ZIP uses an allow-list and excludes real local data.
+
+% ---------- Chapter 9 ----------
+\chapter{Conclusion and Future Work}
+\label{chap:conclusion}
+
+StreamGuard shows that public Bluesky activity can be transformed into a reproducible, privacy-aware account-window dataset and explored with complementary rule-based and Isolation Forest candidate generators. On the final extended corpus, the rules flag 4,370 windows and the Isolation Forest flags 9,385 at 2\% contamination. Under a strict time-ordered synthetic benchmark, the Isolation Forest reaches PR-AUC 0.7248, precision 0.759, recall 0.8921, and F1 0.8202. Rolling-origin CV suggests broadly stable ranking (mean PR-AUC 0.7616), while the ablation gives a disciplined negative result: enriched features improve ranking but are not promoted because they reduce recall for BURST\_SPAM and DELETE\_REPOST beyond the pre-registered limit.
+
+The work's value lies less in any single metric than in the chain of safeguards around the metric: temporal blocks, partial-block protection, validation-only thresholding, pattern-level recall gates, explanation views that distinguish importance notions, and explicit privacy boundaries. Future work should first complete the missing collection sessions under awake, connected conditions and repeat the empty DNS-affected sampling windows. More importantly, any stronger claim requires supervisor approval of the application, a human-reviewed labelling protocol, calibration and subgroup analysis, and possibly coordination-aware graph features. Until then, StreamGuard should be presented exactly for what it is: a rigorous academic prototype that prioritises unusual activity for human review, not a verdict machine.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+\chapter{Reproducibility}
+\label{app:repro}
+The final artefacts were regenerated with the dashboard-free refresh followed by the static-plots script:
+\begin{verbatim}
+.\run_refresh.cmd
+.\.venv\Scripts\python.exe streamguard_plots.py
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+\end{verbatim}
+The refresh order is report, features, detect, model, evaluate, benchmark, ablation, CV, explain, forest. The plots script regenerates plots 01--08. Tests use temporary synthetic fixtures and do not require the real corpus.
+
+\chapter{Artefact Inventory}
+\label{app:artefacts}
+Key final artefacts are grouped as follows:
+{\footnotesize\sloppy
+\begin{itemize}[leftmargin=2.2em]
+  \item Data quality and features: \f{staging_summary.json}; \f{account_activity_5min.csv} and Parquet.
+  \item Detector exports: \f{anomaly_alerts.csv}; \f{model_scores.csv}; \f{detection_summary.txt}; \f{model_summary.json}.
+  \item Evaluation: \f{evaluation_summary.json}; \f{evaluation_labeled.json}; \f{benchmark_test_scores.csv}; \f{evaluation_ablation.json}; \f{evaluation_cv.json}.
+  \item Explainability and forest views: \f{explain_global.json}; \f{explain_local.csv}; \f{forest_tree.json}; \f{forest_surface.csv}; plots 01--18.
+\end{itemize}
+\par}
+Detector and evaluation exports contain no DID or post-text columns. Exact headers were verified during report preparation.
+
+\chapter{Session Summary}
+\label{app:sessions}
+The December campaign scheduled eight 45-minute sessions. Productive sessions recorded 404,246; 344,086; 299,847; 254,534; 268,725; and 309,585 events. Two sessions recorded zero events after repeated DNS resolution failures (896 and 560 reconnect attempts). One empty session elapsed 14,768 seconds because system standby consumed wall-clock time while the nominal duration budget continued to elapse. The final staging file contains 2,139,064 rows, consistent with the October subset plus productive December sessions.
+
+\chapter{Hyperparameter Sweep Detail}
+\label{app:sweep}
+The sweep varies one factor at a time around the default. Distinct configurations are: $n\_estimators\in\{50,100,200,400\}$; $\mathrm{max\_samples}\in\{\mathrm{auto},128,256,512\}$; and contamination $\in\{0.01,0.02,0.05\}$, with the default repeated in each one-dimensional sweep. Validation PR-AUC values include 0.7190 (50 trees), 0.7461 (100 trees), 0.6918 (200 trees/default), 0.7211 (400 trees), 0.7892 (\f{max_samples}=128), 0.6873 (\f{max_samples}=512), and 0.6918 for the contamination variants because contamination changes flagging offsets rather than the underlying validation ranking in this sweep. No default was changed on the basis of a single-seed sweep.
+
+\end{document}

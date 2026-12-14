@@ -39,8 +39,8 @@ def save_plot(filename):
     print(f"Created: {output}")
 
 
-def read_jsonl(path):
-    """Read JSON Lines records safely."""
+def read_jsonl(path, columns=None):
+    """Read JSON Lines records safely, optionally keeping only selected keys."""
     if not path.exists():
         print(f"WARNING: File not found: {path}")
         return pd.DataFrame()
@@ -50,11 +50,14 @@ def read_jsonl(path):
     with path.open("r", encoding="utf-8") as file:
         for line_number, line in enumerate(file, start=1):
             try:
-                records.append(json.loads(line))
+                record = json.loads(line)
             except json.JSONDecodeError as exc:
                 raise ValueError(
                     f"Malformed JSONL at {path}:{line_number}: {exc.msg}"
                 ) from exc
+            if columns is not None:
+                record = {key: record.get(key) for key in columns}
+            records.append(record)
 
     return pd.DataFrame(records)
 
@@ -99,7 +102,7 @@ def plot_bar(series, title, xlabel, ylabel, filename, colors=None):
 
 print("\nLoading StreamGuard data...")
 
-events = read_jsonl(STAGING_FILE)
+events = read_jsonl(STAGING_FILE, columns=("event_kind", "operation"))
 features = load_csv(FEATURES_FILE)
 alerts = load_csv(ALERTS_FILE)
 

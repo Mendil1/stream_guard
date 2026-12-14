@@ -208,9 +208,23 @@ def hour_blocks(frame: pd.DataFrame) -> list[pd.Timestamp]:
     return sorted(pd.Timestamp(block) for block in blocks)
 
 
-def block_label(block: pd.Timestamp) -> str:
-    """Short UTC label for an hour block."""
-    return pd.Timestamp(block).strftime("%H:%M")
+def block_label(block: pd.Timestamp, multi_day: bool = False) -> str:
+    """Short UTC label for an hour block.
+
+    ``HH:MM`` alone is unique within one UTC day. Samples that span several
+    days repeat those labels, so the date is added when ``multi_day`` is set.
+    """
+    block = pd.Timestamp(block)
+    if multi_day:
+        return block.strftime("%d %b %H:%M")
+    return block.strftime("%H:%M")
+
+
+def block_labels(blocks) -> list[str]:
+    """Labels for a block list, date-qualified when the samples span days."""
+    blocks = list(blocks or [])
+    multi_day = len({pd.Timestamp(block).date() for block in blocks}) > 1
+    return [block_label(block, multi_day=multi_day) for block in blocks]
 
 
 def filter_by_blocks(

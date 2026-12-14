@@ -39,10 +39,10 @@ The historical output has **175,718 account/window rows** for **105,401 accounts
 | `data/reports/*summary*` | Aggregate counts, model settings, and evaluation summaries. |
 | `data/reports/evaluation_labeled.json` | Synthetic benchmark metrics, split sizes, per-pattern recall, and plot paths. |
 | `data/reports/evaluation_cv.json`, `evaluation_ablation.json` | Cross-validation folds and the pre-registered base-vs-enriched ablation decision. |
-| `data/reports/explain_global.json`, `explain_local.csv`, `forest_tree.json`, `forest_surface.csv` | Global/local explanations and forest views; aggregate or synthetic, no DIDs or text. |
+| `data/reports/explain_global.json`, `explain_local.csv`, `forest_tree.json`, `forest_surface.csv` | Global/local explanations and forest views; window-level values with no DIDs or text. |
 | `data/reports/benchmark_test_scores.csv` | Row-level test scores with planted labels; no DID or post text, but exact windows/features can be linkable. |
 
-The dashboard displays aggregate charts and grouped counts, not individual account windows. The submission ZIP excludes the real `data/` folder and includes only code, aggregate materials, and a synthetic fixture.
+The dashboard displays aggregate charts and grouped counts on most pages, plus a ten-row scored-window table on Explain and a matching CSV download; none of those exports contain DIDs or post text. The submission ZIP excludes the real `data/` folder and includes only code, aggregate materials, and a synthetic fixture.
 
 ## How does the model work exactly?
 

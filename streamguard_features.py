@@ -66,8 +66,9 @@ def main():
         )
 
         # Keep post create/delete events only.
-        # No post text or account identifiers are exported to the feature files.
-        # Text is used transiently to count hashtags, mentions and duplicates.
+        # Post text is never exported: it is used transiently to count hashtags,
+        # mentions and duplicates. The DID is kept locally so events can be
+        # grouped by account; detector exports omit it.
         con.execute("""
             CREATE OR REPLACE TABLE account_activity_5min AS
             WITH post_events AS (

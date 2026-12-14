@@ -133,7 +133,7 @@ if not context.has_features:
 
 snapshot = context.snapshot
 block_values = data.hour_blocks(context.features)
-block_labels = [data.block_label(block) for block in block_values]
+block_labels = data.block_labels(block_values)
 label_to_block = dict(zip(block_labels, block_values))
 severity_options = data.severity_levels(context.alerts)
 

@@ -112,7 +112,7 @@ It writes `data/reports/evaluation_labeled.json`, `data/reports/benchmark_test_s
 
 `streamguard_cv.py` adds expanding-window rolling-origin folds over one-hour blocks: train on all earlier blocks, select the threshold on the next block, test on the following block. It writes `evaluation_cv.json` and `plots/15`. With a short snapshot only a few folds exist, so this is a stability check, not a precise confidence bound.
 
-`streamguard_explain.py` adds permutation importance, split-frequency importance, an eleven-point hyperparameter sweep, and per-candidate local explanations. Its outputs are `explain_global.json`, `explain_local.csv`, `plots/12`, and `plots/16`. `streamguard_forest.py` adds the two-dimensional anomaly score surface, representative isolation paths, and a depth-limited tree export (`forest_tree.json`, `forest_surface.csv`, `plots/13`, `14`, and `17`). Neither script exports DIDs or post text, and neither should be described as a causal explanation.
+`streamguard_explain.py` adds permutation importance, split-frequency importance, an eleven-row hyperparameter sweep (nine distinct settings), and per-candidate local explanations. Its outputs are `explain_global.json`, `explain_local.csv`, `plots/12`, and `plots/16`. `streamguard_forest.py` adds the two-dimensional anomaly score surface, representative isolation paths, and a depth-limited tree export (`forest_tree.json`, `forest_surface.csv`, `plots/13`, `14`, and `17`). Neither script exports DIDs or post text, and neither should be described as a causal explanation.
 
 ### K. `streamguard_app.py` — five-page aggregate dashboard
 

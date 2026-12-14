@@ -75,7 +75,7 @@ Because one split can be lucky, the project also runs **expanding-window cross-v
 
 The **feature ablation** compares the base four features with an enriched 15-feature set on identical splits. The promotion rule was fixed in advance: validation PR-AUC must improve by at least 0.01, the bootstrap intervals must not overlap, and no planted-pattern recall may drop by more than 0.05. If any condition fails, the base set stays deployed and the negative result is reported.
 
-For **explanations**, permutation importance measures how much validation PR-AUC drops when one feature is shuffled; split frequency shows which features the trees use; an eleven-point sweep shows sensitivity to tree count and sample size. The forest module adds a two-dimensional score surface, representative isolation paths, and a depth-limited tree view. These describe the fitted forest, not causal effects, and they export no identifiers.
+For **explanations**, permutation importance measures how much validation PR-AUC drops when one feature is shuffled; split frequency shows which features the trees use; an eleven-row sweep (nine distinct settings) shows sensitivity to tree count and sample size. The forest module adds a two-dimensional score surface, representative isolation paths, and a depth-limited tree view. These describe the fitted forest, not causal effects, and they export no identifiers.
 
 ### 13. Does a flagged window mean spam or a bot?
 
@@ -83,9 +83,9 @@ No. It means only that the window met an experimental rule or looked unusual to 
 
 ### 14. What does the dashboard show, and what does it hide?
 
-It has five pages. **Overview** shows snapshot KPIs, activity by hour block, candidate composition, and a benchmark teaser. **Candidates** shows the review queue, method agreement, rule-trigger counts, and contamination sensitivity. **Benchmark** shows held-out metrics, per-pattern recall, cross-validation stability, the feature-ablation decision, and diagnostic figures; these results are fixed and do not change with sidebar filters. **Explain** shows permutation and split importance, hyperparameter sensitivity, local explanations, the anomaly score surface, isolation paths, and a shallow tree view. **Methods & limits** documents the pipeline, features, rules, model configuration, evaluation protocol, and privacy boundaries.
+It has five pages. **Overview** shows snapshot KPIs, activity by hour block, candidate composition, and a benchmark teaser. **Candidates** shows the review queue, method agreement, rule-trigger counts, and contamination sensitivity. **Benchmark** shows held-out metrics, per-pattern recall, cross-validation stability, and diagnostic figures; these results are fixed and do not change with sidebar filters. The ablation decision is recorded in `evaluation_ablation.json` and `plots/18`, not on the page. **Explain** shows permutation and split importance, hyperparameter sensitivity, local explanations, the anomaly score surface, isolation paths, and a shallow tree view. **Methods & limits** documents the pipeline, features, rules, model configuration, evaluation protocol, and privacy boundaries.
 
-It shows aggregates only and does not show individual candidate rows or post text. Local feature files contain account identifiers for grouping, and row-level timestamps/features can still be linkable, so those files remain private. The submission ZIP contains only code, aggregate materials, and a synthetic fixture.
+It exports aggregates plus a few window-level views, never DIDs or post text. The Explain page lists the ten most unusual scored windows and offers `explain_local.csv` (feature values, scores, and synthetic pattern labels for scored windows, with no account identifier). The Candidates page shows grouped counts only. Local feature files contain account identifiers for grouping, and row-level timestamps/features can still be linkable, so those files remain private. The submission ZIP contains only code, aggregate materials, and a synthetic fixture.
 
 ### 15. What are the biggest limitations?
 
